@@ -15,9 +15,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [userIdols, setUserIdols] = useState<Idol[]>([]);
   useEffect(() => { (async () => {
-    const [s, ids] = await Promise.all([storage.loadSettings(), storage.loadIdols()]);
-    if (s) setSettings(s);
-    setUserIdols(ids); setReady(true);
+    try {
+      const [s, ids] = await Promise.all([storage.loadSettings(), storage.loadIdols()]);
+      if (s) setSettings(s);
+      setUserIdols(ids);
+    } catch { /* 保存が読めなくても初期設定から開けるようにする */ }
+    setReady(true);
   })(); }, []);
   const persist = async (list: Idol[]) => { setUserIdols(list); await storage.saveIdols(list); };
   const value: Ctx = {
