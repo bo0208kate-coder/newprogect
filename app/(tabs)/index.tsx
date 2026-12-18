@@ -7,7 +7,7 @@ import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../
 import { CoordRow } from "../../src/components/coord-row";
 import { BUDGET_OPTIONS, EMPTY_FILTERS, SORT_OPTIONS, coordTargetGender, filterByGender, filterCoords, genderMatch, idolGenderAllowed, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 import { TARGET_GENDER_OPTIONS, genderLabel, targetGenderLabel } from "../../src/lib/types";
-import { formatDateTime, isNewCoord, nextUpdateAt } from "../../src/lib/auto-coords";
+import { formatDate, formatDateTime, isNewCoord, nextUpdateAt } from "../../src/lib/auto-coords";
 export default function Explore() {
   const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions, coordMetas, recentIds, searchHistory, addSearchHistory, clearSearchHistory, updateInfo, runCoordUpdate } = useApp();
   const router = useRouter();
@@ -66,8 +66,7 @@ export default function Explore() {
           </Pressable>
         )}
         <Text style={shared.meta}>
-          コーデ自動更新：{settings.updateInterval === "manual" ? "手動のみ" : settings.updateInterval === "daily" ? "毎日" : "週1回一斉"} ・ 最終更新 {formatDateTime(updateInfo.lastUpdatedAt)}
-          {nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt) ? ` ・ 次回 ${formatDateTime(nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt)!)}ごろ` : ""}
+          コーデ自動更新：毎週月曜日に一斉更新 ・ 最終更新 {formatDateTime(updateInfo.lastUpdatedAt)} ・ 次回 {formatDate(nextUpdateAt(updateInfo))}
         </Text>
         {!!updateNotice && <Text style={shared.meta}>{updateNotice}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="今すぐコーデを更新する" style={styles.addBtn}

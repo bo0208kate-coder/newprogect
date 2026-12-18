@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UpdateInfo, type UserSettings, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
-import { generateAutoCoords, generateUpdateCoords, updateDue } from "./auto-coords";
+import { generateAutoCoords, generateUpdateCoords, updateDue, weekKey } from "./auto-coords";
 type Ctx = {
   ready: boolean; loadError: string; settings: UserSettings; idols: Idol[];
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
@@ -71,15 +71,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
       setCustomScenes(cs.filter((x) => !SCENES.includes(x)));
       setCoordMetas(cm); setRecentIds(rc); setSearchHistory(sh); setUpdateInfo(ui);
-      // アプリ内自動更新: 間隔が経っていれば起動時に新着コーデを追加（AI不使用）
+      // アプリ内自動更新: 毎週月曜日が一斉更新日。月曜以降の初回起動で全員分を更新（AI不使用、同じ週は二重更新しない）
       const loadedSettings = s ?? DEFAULT_SETTINGS;
-      if (!updateRanRef.current && loadedSettings.setupDone && updateDue(loadedSettings.updateInterval, ui.lastUpdatedAt)) {
+      if (!updateRanRef.current && loadedSettings.setupDone && updateDue(ui)) {
         updateRanRef.current = true;
         const allIdols = [...SAMPLE_IDOLS, ...ids];
         const generated = generateUpdateCoords(allIdols, loadedSettings, [...SAMPLE_COORDS, ...uc]);
         const nextCoords = generated.length ? [...uc, ...generated] : uc;
         if (generated.length) { setUserCoords(nextCoords); await storage.saveUserCoords(nextCoords); }
-        const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length };
+        const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length, lastUpdatedWeek: weekKey() };
         setUpdateInfo(info); await storage.saveUpdateInfo(info);
       }
     } catch {
@@ -100,7 +100,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const next = [...userCoords, ...generated];
         setUserCoords(next); await storage.saveUserCoords(next);
       }
-      const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length };
+      const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length, lastUpdatedWeek: weekKey() };
       setUpdateInfo(info); await storage.saveUpdateInfo(info);
       return { added: generated.length, at: info.lastUpdatedAt };
     },

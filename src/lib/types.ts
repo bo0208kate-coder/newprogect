@@ -18,7 +18,7 @@ export const UPDATE_INTERVAL_OPTIONS: { value: UpdateInterval; label: string }[]
   { value: "weekly", label: "週1回" },
   { value: "manual", label: "手動のみ" },
 ];
-export type UpdateInfo = { lastUpdatedAt: number; lastAdded: number };
+export type UpdateInfo = { lastUpdatedAt: number; lastAdded: number; lastUpdatedWeek?: string }; // lastUpdatedWeek: 更新済みの週（その週の月曜 YYYY-MM-DD）
 export type UserSettings = { heightCm: number; setupDone: boolean; gender?: GenderSetting; updateInterval?: UpdateInterval };
 export type Idol = {
   id: string; name: string; groupName: string; memo?: string;

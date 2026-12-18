@@ -100,18 +100,29 @@ export function generateAutoCoords(idol: Idol, settings: UserSettings, existing:
 }
 
 // ---- アプリ内自動更新 ----
-// 起動時に前回更新から間隔が経っていれば、登録アイドルごとに
+// 毎週月曜日の一斉更新で、登録アイドルごとに
 // 今の季節の未生成の型（なければ別組み合わせのバリエーション）から
 // 新しいおすすめコーデを1件ずつ追加する。AIは呼ばない。
 // 本人の新しい私服写真の取得ではなく、カタログ実商品のアレンジ提案。
 import { seasonForDate } from "./coords";
-import type { UpdateInterval } from "./types";
+import type { UpdateInfo } from "./types";
 
-export function updateDue(interval: UpdateInterval | undefined, lastUpdatedAt: number, now = Date.now()): boolean {
-  if (interval === "manual") return false;
-  if (!lastUpdatedAt) return true;
-  const span = interval === "daily" ? 86400000 : 7 * 86400000;
-  return now - lastUpdatedAt >= span;
+// 毎週月曜日がシステム一斉更新日。全ユーザーが同じ月曜基準。
+// 月曜以降に初めてアプリを開いた時に全員分を更新し、同じ週は二重更新しない。
+export function mondayStart(now = Date.now()): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  const diff = (d.getDay() + 6) % 7; // 月曜=0
+  d.setDate(d.getDate() - diff);
+  return d.getTime();
+}
+export function weekKey(now = Date.now()): string {
+  const d = new Date(mondayStart(now));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function updateDue(info: Pick<UpdateInfo, "lastUpdatedAt" | "lastUpdatedWeek">, now = Date.now()): boolean {
+  const doneWeek = info.lastUpdatedWeek ?? (info.lastUpdatedAt ? weekKey(info.lastUpdatedAt) : "");
+  return doneWeek !== weekKey(now);
 }
 
 export function generateUpdateCoords(idols: Idol[], settings: UserSettings, existing: Coord[], now = Date.now()): Coord[] {
@@ -169,10 +180,14 @@ export function isNewCoord(c: Coord, now = Date.now()): boolean {
   return !!c.addedByUpdate && !!c.createdAt && now - c.createdAt < 14 * 86400000;
 }
 
-export function nextUpdateAt(interval: UpdateInterval | undefined, lastUpdatedAt: number): number | null {
-  if (interval === "manual") return null;
-  if (!lastUpdatedAt) return Date.now();
-  return lastUpdatedAt + (interval === "daily" ? 86400000 : 7 * 86400000);
+// 次回更新日は次の月曜日。今週分が未更新なら今週の月曜日（開いた時点で更新される）。
+export function nextUpdateAt(info: Pick<UpdateInfo, "lastUpdatedAt" | "lastUpdatedWeek">, now = Date.now()): number {
+  const monday = mondayStart(now);
+  return updateDue(info, now) ? monday : monday + 7 * 86400000;
+}
+export function formatDate(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}（月）`;
 }
 export function formatDateTime(ts: number): string {
   if (!ts) return "まだ更新していません";

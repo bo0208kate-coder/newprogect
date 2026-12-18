@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { SCENES, UPDATE_INTERVAL_OPTIONS } from "../../src/lib/types";
-import { formatDateTime, nextUpdateAt } from "../../src/lib/auto-coords";
+import { SCENES } from "../../src/lib/types";
+import { formatDate, formatDateTime, nextUpdateAt } from "../../src/lib/auto-coords";
 import { Chip, GenderPicker, HeightPicker, INK, LimeButton, MUTED, shared } from "../../src/components/ui";
 export default function Settings() {
   const { ready, loadError, settings, saveSettings, saved, itemStates, compareIds, customScenes, addScene, removeScene, exportBackup, importBackup, resetAll, userCoords, bookmarks, wearLogs, updateInfo, runCoordUpdate } = useApp();
@@ -38,18 +38,10 @@ export default function Settings() {
         <Text style={shared.meta}>おすすめサイズの表示に使います。変更は自動で保存されます。</Text>
         <HeightPicker value={settings.heightCm} onChange={(h) => saveSettings({ ...settings, heightCm: h, setupDone: true })} />
         <Text style={shared.section}>コーデ自動更新</Text>
-        <Text style={shared.meta}>登録アイドル全員分をまとめて、同じタイミングで一斉に更新します（既定は週1回）。アプリを開いたときに前回更新から間隔が経っていれば、新着コーデが自動で追加されます。これは本人の新しい私服写真の取得ではなく、カタログの実商品で組んだおすすめコーデ（アレンジ提案）の追加です。</Text>
-        <View style={styles.chips}>
-          {UPDATE_INTERVAL_OPTIONS.map((o) => (
-            <Chip key={o.value} label={o.label} on={(settings.updateInterval ?? "weekly") === o.value}
-              onPress={() => saveSettings({ ...settings, updateInterval: o.value, setupDone: true })} />
-          ))}
-        </View>
+        <Text style={shared.meta}>毎週月曜日がシステム一斉更新日です。登録アイドル全員分をまとめて更新します。月曜日以降に初めてアプリを開いたときに、新着コーデが自動で追加されます（同じ週に二重更新はしません）。これは本人の新しい私服写真の取得ではなく、カタログの実商品で組んだおすすめコーデ（アレンジ提案）の追加です。</Text>
         <Text style={shared.meta}>
           最終更新：{formatDateTime(updateInfo.lastUpdatedAt)}{updateInfo.lastUpdatedAt ? `（${updateInfo.lastAdded}件追加）` : ""}
-          {nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt)
-            ? `\n次回更新予定：${formatDateTime(nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt)!)}ごろ（アプリを開いたとき）`
-            : "\n次回更新予定：手動のみのため自動更新しません"}
+          {`\n次回更新日：${formatDate(nextUpdateAt(updateInfo))}（月曜日以降、最初に開いたとき）`}
         </Text>
         {!!updateNotice && <Text style={styles.notice}>{updateNotice}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="今すぐコーデを更新する" style={styles.addBtn} disabled={updating}
