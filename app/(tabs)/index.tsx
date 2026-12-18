@@ -2,23 +2,23 @@ import React, { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { SAMPLE_COORDS } from "../../src/data/seed";
 import { COORD_IMAGES } from "../../src/data/assets";
 import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 import { CoordRow } from "../../src/components/coord-row";
-import { EMPTY_FILTERS, filterCoords, sortCoords, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
+import { BUDGET_OPTIONS, EMPTY_FILTERS, filterCoords, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 export default function Explore() {
-  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare } = useApp();
+  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords } = useApp();
   const router = useRouter();
   const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortMode>("rank");
   const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const archived = useMemo(() => new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId)), [saved]);
-  const visible = useMemo(() => SAMPLE_COORDS.filter((c) => !archived.has(c.id)), [archived]);
-  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters), sort, itemStates), [visible, idols, filters, sort, itemStates]);
-  const seasons = uniqueValues(SAMPLE_COORDS.map((c) => c.season));
-  const scenes = uniqueValues(SAMPLE_COORDS.map((c) => c.scene));
-  const categories = uniqueValues(SAMPLE_COORDS.flatMap((c) => c.items.map((i) => i.category)));
+  const visible = useMemo(() => allCoords.filter((c) => !archived.has(c.id)), [allCoords, archived]);
+  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates), sort, itemStates), [visible, idols, filters, sort, itemStates]);
+  const seasons = uniqueValues(allCoords.map((c) => c.season));
+  const scenes = uniqueValues(allCoords.map((c) => c.scene));
+  const categories = uniqueValues(allCoords.flatMap((c) => c.items.map((i) => i.category)));
+  const today = useMemo(() => todayPick(visible, itemStates), [visible, itemStates]);
   const recommended = useMemo(() => {
     if (filters.idolId === "all") return [];
     const mine = visible.filter((c) => c.idolId === filters.idolId);
@@ -39,6 +39,16 @@ export default function Explore() {
         <Text style={shared.title}>推しの私服を、{"\n"}自分の身長で着る。</Text>
         <Text style={shared.meta}>身長 {settings.heightCm}cm で表示中（設定タブで変更できます）</Text>
         {!!loadError && <Text style={styles.error}>{loadError}</Text>}
+        {today && (
+          <Pressable onPress={() => router.push(`/coord/${today.id}`)} style={styles.todayCard}>
+            <Text style={styles.todayKicker}>今日のおすすめ（{seasonForDate(new Date())}・手持ちを考慮）</Text>
+            <Text style={styles.todayTitle}>{today.title}</Text>
+            <Text style={shared.meta}>{idolName(today.idolId)} ・ {today.season} ・ {today.scene} ・ あと買う分 ¥{today.items.filter((i) => itemStates[i.id] !== "owned").reduce((s, i) => s + i.priceYen, 0).toLocaleString()}</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={() => router.push("/coord/new")} style={styles.addBtn}>
+          <Text style={styles.addText}>＋ 自分のコーデを追加</Text>
+        </Pressable>
       </View>
       {top && (
         <Pressable onPress={() => router.push(`/coord/${top.id}`)}>
@@ -73,6 +83,10 @@ export default function Explore() {
         <View style={styles.chips}>
           <Chip label="すべて" on={filters.category === "all"} onPress={() => set({ category: "all" })} />
           {categories.map((s) => <Chip key={s} label={s} on={filters.category === s} onPress={() => set({ category: s })} />)}
+        </View>
+        <Text style={styles.filterLabel}>予算（あと買う分）</Text>
+        <View style={styles.chips}>
+          {BUDGET_OPTIONS.map((b) => <Chip key={b.value} label={b.label} on={filters.budget === b.value} onPress={() => set({ budget: b.value })} />)}
         </View>
         <Text style={styles.filterLabel}>並び替え</Text>
         <View style={styles.chips}>
@@ -114,4 +128,9 @@ const styles = StyleSheet.create({
   compareText: { fontSize: 14, fontWeight: "700", color: INK, flex: 1 },
   compareBtn: { backgroundColor: LIME, paddingHorizontal: 16, paddingVertical: 10, marginRight: 14 },
   compareBtnText: { fontSize: 14, fontWeight: "800", color: INK },
+  todayCard: { borderWidth: 2, borderColor: INK, backgroundColor: LIME, padding: 16, marginTop: 20 },
+  todayKicker: { fontSize: 12, fontWeight: "800", letterSpacing: 1, color: INK },
+  todayTitle: { fontSize: 20, fontWeight: "800", color: INK, marginTop: 6 },
+  addBtn: { borderWidth: 1, borderColor: INK, paddingVertical: 13, alignItems: "center", marginTop: 14 },
+  addText: { fontSize: 14, fontWeight: "800", color: INK },
 });

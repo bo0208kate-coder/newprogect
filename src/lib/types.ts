@@ -15,10 +15,19 @@ export type Coord = {
   season: "冬" | "春秋" | "夏"; scene: string; sourceKind: string;
   photoUrl?: string; photoAssetKey?: string; sourceUrl?: string; note?: string;
   scoreFit: number; scoreCospa: number; scoreMawashi: number; total: number;
-  items: Item[];
+  items: Item[]; isUser?: boolean; createdAt?: number;
 };
 export type SavedCategory = "未分類" | "着たい" | "試した" | "アーカイブ";
 export const SAVED_CATEGORIES: SavedCategory[] = ["未分類", "着たい", "試した", "アーカイブ"];
 export type SavedCoord = { coordId: string; category: SavedCategory; savedAt: number };
 export type ItemState = "owned" | "want";
 export type ItemStates = Record<string, ItemState>;
+
+export const SEASONS: Coord["season"][] = ["冬", "春秋", "夏"];
+export const SCENES = ["通学", "デート", "友達と遊び", "ライブ", "きれいめ"];
+export const ITEM_CATEGORIES = ["トップス", "ボトムス", "アウター", "シューズ", "小物"];
+export type Bookmark = {
+  id: string; url: string; title: string; memo: string;
+  member: string; season: string; kind: string; createdAt: number;
+};
+export type WearLog = { id: string; coordId: string; date: string; memo: string; createdAt: number };

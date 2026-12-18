@@ -2,15 +2,14 @@ import React from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useApp } from "../src/lib/store";
-import { SAMPLE_COORDS } from "../src/data/seed";
 import { COORD_IMAGES } from "../src/data/assets";
 import { ownedCount, remainingYen, totalYen } from "../src/lib/coords";
 import { recommendedSize } from "../src/lib/storage";
 import { EmptyNote, INK, LIME, LINE, MUTED, shared } from "../src/components/ui";
 export default function Compare() {
-  const { settings, idols, itemStates, compareIds, toggleCompare, clearCompare } = useApp();
+  const { settings, idols, itemStates, compareIds, toggleCompare, clearCompare, coords: allCoords } = useApp();
   const router = useRouter();
-  const coords = compareIds.map((id) => SAMPLE_COORDS.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+  const coords = compareIds.map((id) => allCoords.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
   return (
     <ScrollView style={shared.page}>
       <View style={shared.inner}>
@@ -27,12 +26,14 @@ export default function Compare() {
                 <View key={c.id} style={styles.col}>
                   <Pressable onPress={() => router.push(`/coord/${c.id}`)}>
                     {c.photoAssetKey && COORD_IMAGES[c.photoAssetKey]
-                      ? <Image source={COORD_IMAGES[c.photoAssetKey]} style={styles.photo} /> : <View style={[styles.photo, { backgroundColor: INK }]} />}
+                      ? <Image source={COORD_IMAGES[c.photoAssetKey]} style={styles.photo} />
+                      : c.photoUrl ? <Image source={{ uri: c.photoUrl }} style={styles.photo} />
+                      : <View style={[styles.photo, { backgroundColor: INK }]} />}
                     <Text style={styles.colTitle}>{c.title}</Text>
                   </Pressable>
                   <Text style={styles.cell}>アイドル：{idol?.name ?? ""}（{idol?.groupName ?? ""}）</Text>
                   <Text style={styles.cell}>季節 / シーン：{c.season} / {c.scene}</Text>
-                  <Text style={styles.cell}>総合：{c.total}点（身長映え {c.scoreFit}/40・コスパ {c.scoreCospa}/30・着回し {c.scoreMawashi}/30）</Text>
+                  {c.isUser ? <Text style={styles.cell}>自分で登録したコーデ</Text> : <Text style={styles.cell}>総合：{c.total}点（身長映え {c.scoreFit}/40・コスパ {c.scoreCospa}/30・着回し {c.scoreMawashi}/30）</Text>}
                   <Text style={styles.cell}>手持ち：{ownedCount(c, itemStates)}/{c.items.length}件</Text>
                   <Text style={styles.cell}>合計：¥{totalYen(c).toLocaleString()}（税込）</Text>
                   <Text style={styles.cell}>あと買う分：¥{remainingYen(c, itemStates).toLocaleString()}</Text>

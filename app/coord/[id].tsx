@@ -1,7 +1,6 @@
 import React, { useState } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { SAMPLE_COORDS } from "../../src/data/seed";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
@@ -10,10 +9,12 @@ import { SAVED_CATEGORIES } from "../../src/lib/types";
 import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare } = useApp();
+  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, wearLogs, addWearLog, removeWearLog } = useApp();
   const router = useRouter();
   const [notice, setNotice] = useState("");
-  const coord = SAMPLE_COORDS.find((c) => c.id === id);
+  const [wearMemo, setWearMemo] = useState("");
+  const coord = allCoords.find((c) => c.id === id);
+  const myWearLogs = wearLogs.filter((w) => w.coordId === id);
   if (!coord) return (
     <View style={styles.inner}>
       <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
@@ -34,10 +35,13 @@ export default function CoordDetail() {
       <PhotoBlock source={coord.photoAssetKey ? COORD_IMAGES[coord.photoAssetKey] : undefined} uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
-        <Text style={styles.rank}>No.{coord.rankOrder} / {coord.total}点</Text>
+        <Text style={styles.rank}>{coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
         <Text style={styles.title}>{coord.title}</Text>
         <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {coord.season} ・ {coord.scene}</Text>
         <Text style={shared.meta}>写真の種類：{coord.sourceKind}</Text>
+        {coord.isUser && (
+          <Pressable onPress={() => router.push(`/coord/new?id=${coord.id}`)}><Text style={[shared.link, { marginTop: 8 }]}>このコーデを編集・削除する</Text></Pressable>
+        )}
         {coord.sourceUrl
           ? <Pressable onPress={() => Linking.openURL(coord.sourceUrl!)}><Text style={[shared.link, { marginTop: 8 }]}>写真の出典を外部サイトで開く ↗</Text></Pressable>
           : <Text style={shared.meta}>出典URLは未掲載です。</Text>}
@@ -65,10 +69,14 @@ export default function CoordDetail() {
             </View>
           </>
         )}
-        <Text style={shared.section}>採点内訳</Text>
-        {bar("身長映え", coord.scoreFit, 40)}
-        {bar("コスパ", coord.scoreCospa, 30)}
-        {bar("着回し", coord.scoreMawashi, 30)}
+        {!coord.isUser && (
+          <>
+            <Text style={shared.section}>採点内訳</Text>
+            {bar("身長映え", coord.scoreFit, 40)}
+            {bar("コスパ", coord.scoreCospa, 30)}
+            {bar("着回し", coord.scoreMawashi, 30)}
+          </>
+        )}
         <Text style={shared.section}>再現アイテム（{settings.heightCm}cm向け）</Text>
         <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件 ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}（税込）</Text>
         {coord.items.length === 0 && <Text style={shared.meta}>商品情報は未掲載です。写真と商品画像の色・明度チェックを通してから掲載します。</Text>}
@@ -79,21 +87,45 @@ export default function CoordDetail() {
               {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemName}>{item.name}{item.isArrange ? "（アレンジ提案）" : ""}</Text>
-                <Text style={shared.meta}>{item.store} ・ {item.category} ・ {item.color} ・ おすすめサイズ {recommendedSize(item.baseSize173, settings.heightCm)}</Text>
+                <Text style={shared.meta}>{[item.store, item.category, item.color].filter(Boolean).join(" ・ ")}{coord.isUser ? "" : ` ・ おすすめサイズ ${recommendedSize(item.baseSize173, settings.heightCm)}`}</Text>
                 <Text style={styles.price}>¥{item.priceYen.toLocaleString()}（税込）</Text>
-                <Text style={shared.meta}>価格確認日：{item.priceCheckedOn}</Text>
+                {!!item.priceCheckedOn && <Text style={shared.meta}>価格確認日：{item.priceCheckedOn}</Text>}
                 <View style={styles.chips}>
                   <Chip label="持っている" on={state === "owned"} onPress={() => setItemState(item.id, state === "owned" ? null : "owned")} />
                   <Chip label="欲しい" on={state === "want"} onPress={() => setItemState(item.id, state === "want" ? null : "want")} />
                 </View>
-                <Pressable onPress={() => Linking.openURL(item.productUrl)} style={styles.buyBtn}>
-                  <Text style={styles.buyText}>{item.store}の商品ページを外部サイトで開く ↗</Text>
-                </Pressable>
+                {!!item.productUrl && (
+                  <Pressable onPress={() => Linking.openURL(item.productUrl)} style={styles.buyBtn}>
+                    <Text style={styles.buyText}>{item.store ? `${item.store}の` : ""}商品ページを外部サイトで開く ↗</Text>
+                  </Pressable>
+                )}
               </View>
             </View>
           );
         })}
         {coord.items.length > 0 && <Text style={styles.total}>合計 ¥{totalYen(coord).toLocaleString()}（税込）</Text>}
+        <Text style={shared.section}>着用記録（試した回数 {myWearLogs.length}回）</Text>
+        <TextInput style={shared.input} placeholder="メモ（任意）例：通学で着た、サイズ感が良かった" value={wearMemo} onChangeText={setWearMemo} />
+        <Pressable
+          onPress={async () => {
+            const d = new Date();
+            const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            await addWearLog({ id: `wear-${Date.now()}`, coordId: coord.id, date, memo: wearMemo.trim(), createdAt: Date.now() });
+            setWearMemo("");
+          }}
+          style={styles.wearBtn}>
+          <Text style={styles.wearText}>今日試したとして記録する</Text>
+        </Pressable>
+        {myWearLogs.map((w) => (
+          <View key={w.id} style={styles.wearRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.wearDate}>{w.date}</Text>
+              {!!w.memo && <Text style={shared.meta}>{w.memo}</Text>}
+            </View>
+            <Pressable onPress={() => removeWearLog(w.id)}><Text style={shared.link}>削除</Text></Pressable>
+          </View>
+        ))}
+        {myWearLogs.length === 0 && <Text style={shared.meta}>まだ記録がありません。試したら記録してみてください。</Text>}
         <Text style={[shared.meta, { marginVertical: 32 }]}>価格・在庫は変わることがあります。保存・手持ち・比較の状態は端末内に保存されます。</Text>
       </View>
     </ScrollView>
@@ -125,4 +157,8 @@ const styles = StyleSheet.create({
   buyBtn: { backgroundColor: INK, paddingVertical: 12, alignItems: "center", marginTop: 12 },
   buyText: { color: LIME, fontSize: 13, fontWeight: "800" },
   total: { fontSize: 20, fontWeight: "800", marginTop: 16, color: INK },
+  wearBtn: { backgroundColor: LIME, paddingVertical: 13, alignItems: "center", marginTop: 10 },
+  wearText: { fontSize: 14, fontWeight: "800", color: INK },
+  wearRow: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: LINE, paddingVertical: 12, marginTop: 8 },
+  wearDate: { fontSize: 15, fontWeight: "800", fontStyle: "italic", color: INK },
 });

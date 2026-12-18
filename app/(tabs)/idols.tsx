@@ -2,14 +2,13 @@ import React, { useState } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Redirect } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { SAMPLE_COORDS } from "../../src/data/seed";
 import { EmptyNote, INK, LINE, LimeButton, shared } from "../../src/components/ui";
 import { fetchIdolPhoto } from "../../src/lib/photo";
 import type { Idol } from "../../src/lib/types";
 import { suggestIdols, type IdolCandidate } from "../../src/data/idol-candidates";
 import { Chip } from "../../src/components/ui";
 export default function Idols() {
-  const { ready, settings, idols, addIdol, updateIdol, removeIdol } = useApp();
+  const { ready, settings, idols, addIdol, updateIdol, removeIdol, coords: allCoords } = useApp();
   const [name, setName] = useState(""); const [group, setGroup] = useState("");
   const [memo, setMemo] = useState(""); const [photoUrl, setPhotoUrl] = useState("");
   const [status, setStatus] = useState("");
@@ -72,7 +71,7 @@ export default function Idols() {
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{i.name}（{i.groupName}）{i.isSample ? " ・ サンプル" : ""}</Text>
               <Text style={shared.meta}>
-                コーデ {SAMPLE_COORDS.filter((c) => c.idolId === i.id).length}件
+                コーデ {allCoords.filter((c) => c.idolId === i.id).length}件
                 {i.memo ? ` ・ ${i.memo}` : ""}{i.photoSourceLabel ? ` ・ 写真: ${i.photoSourceLabel}` : ""}
               </Text>
               {i.photoSourceUrl ? <Pressable onPress={() => Linking.openURL(i.photoSourceUrl!)}><Text style={shared.link}>写真の出典を開く</Text></Pressable> : null}

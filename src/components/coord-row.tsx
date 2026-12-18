@@ -14,10 +14,11 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
   const inCompare = compareIds.includes(coord.id);
   return (
     <View style={styles.row}>
-      <Text style={styles.rank}>{coord.rankOrder}</Text>
+      <Text style={styles.rank}>{coord.isUser ? "MY COORD" : `No.${coord.rankOrder}`}</Text>
       <Pressable style={styles.main} onPress={() => router.push(`/coord/${coord.id}`)}>
         {coord.photoAssetKey && COORD_IMAGES[coord.photoAssetKey]
-          ? <Image source={COORD_IMAGES[coord.photoAssetKey]} style={styles.thumb} /> : null}
+          ? <Image source={COORD_IMAGES[coord.photoAssetKey]} style={styles.thumb} />
+          : coord.photoUrl ? <Image source={{ uri: coord.photoUrl }} style={styles.thumb} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{coord.title}</Text>
           <Text style={styles.meta}>{idol?.name ?? ""} ・ {coord.season} ・ {coord.scene}</Text>
@@ -26,7 +27,7 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
             {showCategory && savedCategory(coord.id) ? ` ・ ${savedCategory(coord.id)}` : ""}
           </Text>
         </View>
-        <Text style={styles.score}>{coord.total}</Text>
+        {!coord.isUser && <Text style={styles.score}>{coord.total}</Text>}
       </Pressable>
       <View style={styles.actions}>
         <Pressable onPress={() => toggleSaved(coord.id)} style={[styles.act, isSaved(coord.id) && styles.actOn]}>

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Idol, ItemStates, SavedCoord, UserSettings } from "./types";
+import type { Bookmark, Coord, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
 export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false };
 export function clampHeight(cm: number) { return Math.min(185, Math.max(150, Math.round(cm))); }
 export function sizeOffsetForHeight(cm: number) {
@@ -20,6 +20,9 @@ const K_IDOLS = "kpopcoord.idols.v1";
 const K_SAVED = "kpopcoord.saved.v1";
 const K_ITEM_STATES = "kpopcoord.itemStates.v1";
 const K_COMPARE = "kpopcoord.compare.v1";
+const K_USER_COORDS = "kpopcoord.userCoords.v1";
+const K_BOOKMARKS = "kpopcoord.bookmarks.v1";
+const K_WEAR_LOGS = "kpopcoord.wearLogs.v1";
 export const storage = {
   async loadSettings(): Promise<UserSettings | null> {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
@@ -46,4 +49,19 @@ export const storage = {
     return raw ? (JSON.parse(raw) as string[]).slice(0, 3) : [];
   },
   async saveCompare(ids: string[]) { await AsyncStorage.setItem(K_COMPARE, JSON.stringify(ids.slice(0, 3))); },
+  async loadUserCoords(): Promise<Coord[]> {
+    const raw = await AsyncStorage.getItem(K_USER_COORDS);
+    return raw ? (JSON.parse(raw) as Coord[]) : [];
+  },
+  async saveUserCoords(list: Coord[]) { await AsyncStorage.setItem(K_USER_COORDS, JSON.stringify(list)); },
+  async loadBookmarks(): Promise<Bookmark[]> {
+    const raw = await AsyncStorage.getItem(K_BOOKMARKS);
+    return raw ? (JSON.parse(raw) as Bookmark[]) : [];
+  },
+  async saveBookmarks(list: Bookmark[]) { await AsyncStorage.setItem(K_BOOKMARKS, JSON.stringify(list)); },
+  async loadWearLogs(): Promise<WearLog[]> {
+    const raw = await AsyncStorage.getItem(K_WEAR_LOGS);
+    return raw ? (JSON.parse(raw) as WearLog[]) : [];
+  },
+  async saveWearLogs(list: WearLog[]) { await AsyncStorage.setItem(K_WEAR_LOGS, JSON.stringify(list)); },
 };

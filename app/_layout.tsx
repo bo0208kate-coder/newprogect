@@ -8,6 +8,9 @@ export default function Layout() {
         <Stack.Screen name="setup" />
         <Stack.Screen name="coord/[id]" />
         <Stack.Screen name="compare" />
+        <Stack.Screen name="shopping" />
+        <Stack.Screen name="bookmarks" />
+        <Stack.Screen name="coord/new" />
       </Stack>
     </AppProvider>
   );

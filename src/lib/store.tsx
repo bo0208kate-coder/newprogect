@@ -1,10 +1,18 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { Idol, ItemState, ItemStates, SavedCategory, SavedCoord, UserSettings } from "./types";
+import type { Bookmark, Coord, Idol, ItemState, ItemStates, SavedCategory, SavedCoord, UserSettings, WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
-import { SAMPLE_IDOLS } from "../data/seed";
+import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
 type Ctx = {
   ready: boolean; loadError: string; settings: UserSettings; idols: Idol[];
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
+  coords: Coord[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
+  addCoord: (c: Coord) => Promise<void>;
+  updateCoord: (c: Coord) => Promise<void>;
+  removeCoord: (id: string) => Promise<void>;
+  addBookmark: (b: Bookmark) => Promise<void>;
+  removeBookmark: (id: string) => Promise<void>;
+  addWearLog: (w: WearLog) => Promise<void>;
+  removeWearLog: (id: string) => Promise<void>;
   saveSettings: (s: UserSettings) => Promise<void>;
   addIdol: (i: Idol) => Promise<void>;
   updateIdol: (i: Idol) => Promise<void>;
@@ -26,14 +34,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [saved, setSaved] = useState<SavedCoord[]>([]);
   const [itemStates, setItemStates] = useState<ItemStates>({});
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [userCoords, setUserCoords] = useState<Coord[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [wearLogs, setWearLogs] = useState<WearLog[]>([]);
   useEffect(() => { (async () => {
     try {
-      const [s, ids, sv, st, cp] = await Promise.all([
+      const [s, ids, sv, st, cp, uc, bm, wl] = await Promise.all([
         storage.loadSettings(), storage.loadIdols(), storage.loadSaved(),
         storage.loadItemStates(), storage.loadCompare(),
+        storage.loadUserCoords(), storage.loadBookmarks(), storage.loadWearLogs(),
       ]);
       if (s) setSettings(s);
       setUserIdols(ids); setSaved(sv); setItemStates(st); setCompareIds(cp);
+      setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
     } catch {
       setLoadError("保存データを読み込めませんでした。初期設定から開きます。");
     }
@@ -44,6 +57,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     ready, loadError, settings, idols: [...SAMPLE_IDOLS, ...userIdols],
     saved, itemStates, compareIds,
+    coords: [...SAMPLE_COORDS, ...userCoords], userCoords, bookmarks, wearLogs,
+    addCoord: async (c) => { const next = [...userCoords, c]; setUserCoords(next); await storage.saveUserCoords(next); },
+    updateCoord: async (c) => { const next = userCoords.map((x) => (x.id === c.id ? c : x)); setUserCoords(next); await storage.saveUserCoords(next); },
+    removeCoord: async (id) => {
+      const next = userCoords.filter((x) => x.id !== id); setUserCoords(next); await storage.saveUserCoords(next);
+      await persistSaved(saved.filter((s) => s.coordId !== id));
+      const cp = compareIds.filter((x) => x !== id); setCompareIds(cp); await storage.saveCompare(cp);
+      const wl = wearLogs.filter((w) => w.coordId !== id); setWearLogs(wl); await storage.saveWearLogs(wl);
+    },
+    addBookmark: async (b) => { const next = [b, ...bookmarks]; setBookmarks(next); await storage.saveBookmarks(next); },
+    removeBookmark: async (id) => { const next = bookmarks.filter((x) => x.id !== id); setBookmarks(next); await storage.saveBookmarks(next); },
+    addWearLog: async (w) => { const next = [w, ...wearLogs]; setWearLogs(next); await storage.saveWearLogs(next); },
+    removeWearLog: async (id) => { const next = wearLogs.filter((x) => x.id !== id); setWearLogs(next); await storage.saveWearLogs(next); },
     saveSettings: async (s) => { setSettings(s); await storage.saveSettings(s); },
     addIdol: async (i) => persistIdols([...userIdols, i]),
     updateIdol: async (i) => persistIdols(userIdols.map((x) => (x.id === i.id ? i : x))),
