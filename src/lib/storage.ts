@@ -1,13 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Bookmark, Coord, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
-export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false };
+import type { Bookmark, Coord, GenderSetting, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
+export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false, gender: "none" };
 export function clampHeight(cm: number) { return Math.min(185, Math.max(150, Math.round(cm))); }
 export function sizeOffsetForHeight(cm: number) {
   if (cm <= 157) return -2; if (cm <= 165) return -1; if (cm <= 178) return 0; return 1;
 }
 const SIZES = ["XS","S","M","L","XL","XXL"];
-export function recommendedSize(baseSize173: string, heightCm: number): string {
-  const off = sizeOffsetForHeight(heightCm);
+export function recommendedSize(baseSize173: string, heightCm: number, gender?: GenderSetting): string {
+  // 基準サイズは173cm男性向け。女性設定では同じ身長でも1サイズ下げて表示する。
+  const off = sizeOffsetForHeight(heightCm) + (gender === "female" ? -1 : 0);
   if (off === 0 || /ONE|普段/i.test(baseSize173)) return baseSize173;
   const inch = baseSize173.match(/^(\d+)\s*(inch|インチ|")?$/i);
   if (inch) return `${parseInt(inch[1], 10) + off}インチ`;

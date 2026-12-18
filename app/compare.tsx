@@ -40,7 +40,7 @@ export default function Compare() {
                   <Text style={[styles.cell, styles.head]}>アイテム</Text>
                   {c.items.map((i) => (
                     <Text key={i.id} style={styles.cell}>
-                      ・{i.name}（{i.category}）¥{i.priceYen.toLocaleString()} / {recommendedSize(i.baseSize173, settings.heightCm)}
+                      ・{i.name}（{i.category}）¥{i.priceYen.toLocaleString()} / {recommendedSize(i.baseSize173, settings.heightCm, settings.gender)}
                       {itemStates[i.id] === "owned" ? " / 持っている" : itemStates[i.id] === "want" ? " / 欲しい" : ""}
                     </Text>
                   ))}

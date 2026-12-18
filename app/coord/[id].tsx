@@ -4,8 +4,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
-import { ownedCount, remainingYen, totalYen } from "../../src/lib/coords";
-import { SAVED_CATEGORIES } from "../../src/lib/types";
+import { coordTargetGender, ownedCount, remainingYen, totalYen } from "../../src/lib/coords";
+import { SAVED_CATEGORIES, genderLabel, targetGenderLabel } from "../../src/lib/types";
 import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,7 +37,7 @@ export default function CoordDetail() {
         <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
         <Text style={styles.rank}>{coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
         <Text style={styles.title}>{coord.title}</Text>
-        <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {coord.season} ・ {coord.scene}</Text>
+        <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {targetGenderLabel(coordTargetGender(coord, idols))} ・ {coord.season} ・ {coord.scene}</Text>
         <Text style={shared.meta}>写真の種類：{coord.sourceKind}</Text>
         {coord.isUser && (
           <Pressable onPress={() => router.push(`/coord/new?id=${coord.id}`)}><Text style={[shared.link, { marginTop: 8 }]}>このコーデを編集・削除する</Text></Pressable>
@@ -77,7 +77,8 @@ export default function CoordDetail() {
             {bar("着回し", coord.scoreMawashi, 30)}
           </>
         )}
-        <Text style={shared.section}>再現アイテム（{settings.heightCm}cm向け）</Text>
+        <Text style={shared.section}>再現アイテム（{genderLabel(settings.gender)}・{settings.heightCm}cm向け）</Text>
+        {settings.gender === "female" && <Text style={shared.meta}>おすすめサイズは女性設定に合わせて、基準より1サイズ下げて表示しています。</Text>}
         <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件 ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}（税込）</Text>
         {coord.items.length === 0 && <Text style={shared.meta}>商品情報は未掲載です。写真と商品画像の色・明度チェックを通してから掲載します。</Text>}
         {coord.items.map((item) => {
@@ -87,7 +88,7 @@ export default function CoordDetail() {
               {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
               <View style={{ flex: 1 }}>
                 <Text style={styles.itemName}>{item.name}{item.isArrange ? "（アレンジ提案）" : ""}</Text>
-                <Text style={shared.meta}>{[item.store, item.category, item.color].filter(Boolean).join(" ・ ")}{coord.isUser ? "" : ` ・ おすすめサイズ ${recommendedSize(item.baseSize173, settings.heightCm)}`}</Text>
+                <Text style={shared.meta}>{[item.store, item.category, item.color].filter(Boolean).join(" ・ ")}{coord.isUser ? "" : ` ・ ${targetGenderLabel(item.targetGender)} ・ おすすめサイズ ${recommendedSize(item.baseSize173, settings.heightCm, settings.gender)}`}</Text>
                 <Text style={styles.price}>¥{item.priceYen.toLocaleString()}（税込）</Text>
                 {!!item.priceCheckedOn && <Text style={shared.meta}>価格確認日：{item.priceCheckedOn}</Text>}
                 <View style={styles.chips}>

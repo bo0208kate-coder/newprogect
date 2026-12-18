@@ -1,4 +1,5 @@
 import React from "react";
+import { GENDER_OPTIONS, TARGET_GENDER_OPTIONS, type GenderSetting, type TargetGender } from "../lib/types";
 import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 export const INK = "#111111"; export const PAPER = "#ffffff";
 export const LIME = "#b6e61e"; export const LINE = "#dddddd"; export const MUTED = "#666666";
@@ -76,3 +77,18 @@ export const shared = StyleSheet.create({
   link: { fontSize: 14, fontWeight: "700", textDecorationLine: "underline", color: INK },
   input: { borderBottomWidth: 1, borderColor: INK, paddingVertical: 14, fontSize: 16, marginBottom: 8, color: INK },
 });
+
+export function GenderPicker({ value, onChange }: { value: GenderSetting; onChange: (g: GenderSetting) => void }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+      {GENDER_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={value === o.value} onPress={() => onChange(o.value)} />)}
+    </View>
+  );
+}
+export function TargetGenderPicker({ value, onChange }: { value: TargetGender; onChange: (g: TargetGender) => void }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+      {TARGET_GENDER_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={value === o.value} onPress={() => onChange(o.value)} />)}
+    </View>
+  );
+}

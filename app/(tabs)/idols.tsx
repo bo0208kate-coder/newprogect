@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Redirect } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { EmptyNote, INK, LINE, LimeButton, shared } from "../../src/components/ui";
+import { EmptyNote, INK, LINE, LimeButton, TargetGenderPicker, shared } from "../../src/components/ui";
 import { fetchIdolPhoto } from "../../src/lib/photo";
-import type { Idol } from "../../src/lib/types";
+import { genderLabel, targetGenderLabel, type Idol, type TargetGender } from "../../src/lib/types";
 import { suggestIdols, type IdolCandidate } from "../../src/data/idol-candidates";
 import { Chip } from "../../src/components/ui";
 export default function Idols() {
@@ -13,11 +13,12 @@ export default function Idols() {
   const [memo, setMemo] = useState(""); const [photoUrl, setPhotoUrl] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Idol | null>(null);
+  const [gender, setGender] = useState<TargetGender>(settings.gender === "female" ? "female" : settings.gender === "male" ? "male" : "unisex");
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
-  const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8 });
+  const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8, gender: settings.gender });
   async function registerCandidate(c: IdolCandidate) {
-    const idol: Idol = { id: `user-${Date.now()}`, name: c.name, groupName: c.groupName, memo: "", photoStatus: "loading", isSample: false };
+    const idol: Idol = { id: `user-${Date.now()}`, name: c.name, groupName: c.groupName, memo: "", gender: c.gender, photoStatus: "loading", isSample: false };
     await addIdol(idol); setStatus(`${c.name}を登録しました。写真を探しています…`);
     try {
       const hit = await fetchIdolPhoto(idol.name, idol.groupName);
@@ -27,8 +28,8 @@ export default function Idols() {
   }
   async function register() {
     if (!name.trim()) { setStatus("名前を入力してください"); return; }
-    const base: Idol = editing ?? { id: `user-${Date.now()}`, name: name.trim(), groupName: group.trim(), memo: memo.trim(), photoUrl: photoUrl.trim() || undefined, photoStatus: photoUrl.trim() ? "found" : "loading", isSample: false };
-    const idol: Idol = { ...base, name: name.trim(), groupName: group.trim(), memo: memo.trim(), photoUrl: photoUrl.trim() || base.photoUrl };
+    const base: Idol = editing ?? { id: `user-${Date.now()}`, name: name.trim(), groupName: group.trim(), memo: memo.trim(), gender, photoUrl: photoUrl.trim() || undefined, photoStatus: photoUrl.trim() ? "found" : "loading", isSample: false };
+    const idol: Idol = { ...base, name: name.trim(), groupName: group.trim(), memo: memo.trim(), gender, photoUrl: photoUrl.trim() || base.photoUrl };
     if (editing) await updateIdol(idol); else await addIdol(idol);
     setStatus("保存しました"); setEditing(null);
     if (!idol.photoUrl) {
@@ -49,6 +50,8 @@ export default function Idols() {
         <Text style={shared.section}>{editing ? "推しを編集" : "自分の推しを登録"}</Text>
         <TextInput style={shared.input} placeholder="名前（例：ミンギュ）" value={name} onChangeText={setName} />
         <TextInput style={shared.input} placeholder="グループ（例：SEVENTEEN）" value={group} onChangeText={setGroup} />
+        <Text style={shared.meta}>性別向け（おすすめやコーデの優先表示に使います）</Text>
+        <TargetGenderPicker value={gender} onChange={setGender} />
         <TextInput style={shared.input} placeholder="メモ（任意）" value={memo} onChangeText={setMemo} />
         <TextInput style={shared.input} placeholder="写真URL（任意。空欄なら自動で探します）" value={photoUrl} onChangeText={setPhotoUrl} autoCapitalize="none" />
         {!!status && <Text style={shared.meta}>{status}</Text>}
@@ -57,7 +60,7 @@ export default function Idols() {
         {!editing && candidates.length > 0 && (
           <View>
             <Text style={shared.section}>おすすめ候補</Text>
-            <Text style={shared.meta}>同じグループや関連アイドルです。タップするとそのまま登録できます。</Text>
+            <Text style={shared.meta}>同じグループや関連アイドルです。性別設定（{genderLabel(settings.gender)}）に合う候補を優先表示しています。タップするとそのまま登録できます。</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
               {candidates.map((c) => <Chip key={c.groupName + c.name} label={`${c.name}（${c.groupName}）＋`} on={false} onPress={() => registerCandidate(c)} />)}
             </View>
@@ -69,7 +72,7 @@ export default function Idols() {
           <View key={i.id} style={styles.row}>
             {i.photoUrl ? <Image source={{ uri: i.photoUrl }} style={styles.thumb} /> : null}
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>{i.name}（{i.groupName}）{i.isSample ? " ・ サンプル" : ""}</Text>
+              <Text style={styles.rowTitle}>{i.name}（{i.groupName}） ・ {targetGenderLabel(i.gender)}{i.isSample ? " ・ サンプル" : ""}</Text>
               <Text style={shared.meta}>
                 コーデ {allCoords.filter((c) => c.idolId === i.id).length}件
                 {i.memo ? ` ・ ${i.memo}` : ""}{i.photoSourceLabel ? ` ・ 写真: ${i.photoSourceLabel}` : ""}
@@ -78,7 +81,7 @@ export default function Idols() {
             </View>
             {!i.isSample && (
               <>
-                <Pressable onPress={() => { setEditing(i); setName(i.name); setGroup(i.groupName); setMemo(i.memo ?? ""); setPhotoUrl(i.photoUrl ?? ""); }}><Text style={shared.link}>編集</Text></Pressable>
+                <Pressable onPress={() => { setEditing(i); setName(i.name); setGroup(i.groupName); setMemo(i.memo ?? ""); setPhotoUrl(i.photoUrl ?? ""); setGender(i.gender ?? "unisex"); }}><Text style={shared.link}>編集</Text></Pressable>
                 <Pressable onPress={() => removeIdol(i.id)}><Text style={[shared.link, { marginLeft: 12 }]}>削除</Text></Pressable>
               </>
             )}

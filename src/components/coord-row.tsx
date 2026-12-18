@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 import type { Coord } from "../lib/types";
 import { COORD_IMAGES } from "../data/assets";
 import { useApp } from "../lib/store";
-import { ownedCount, remainingYen } from "../lib/coords";
+import { coordTargetGender, ownedCount, remainingYen } from "../lib/coords";
+import { targetGenderLabel } from "../lib/types";
 import { INK, LIME, LINE, MUTED } from "./ui";
 export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?: boolean }) {
   const router = useRouter();
@@ -21,7 +22,7 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
           : coord.photoUrl ? <Image source={{ uri: coord.photoUrl }} style={styles.thumb} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>{coord.title}</Text>
-          <Text style={styles.meta}>{idol?.name ?? ""} ・ {coord.season} ・ {coord.scene}</Text>
+          <Text style={styles.meta}>{idol?.name ?? ""} ・ {targetGenderLabel(coordTargetGender(coord, idols))} ・ {coord.season} ・ {coord.scene}</Text>
           <Text style={styles.meta}>
             手持ち {owned}/{coord.items.length} ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}
             {showCategory && savedCategory(coord.id) ? ` ・ ${savedCategory(coord.id)}` : ""}

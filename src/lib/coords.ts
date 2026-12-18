@@ -1,4 +1,4 @@
-import type { Coord, Idol, ItemStates } from "./types";
+import type { Coord, GenderSetting, Idol, ItemStates, TargetGender } from "./types";
 export type BudgetMode = "all" | "ownedOnly" | "5000" | "10000";
 export const BUDGET_OPTIONS: { value: BudgetMode; label: string }[] = [
   { value: "all", label: "すべて" },
@@ -6,10 +6,24 @@ export const BUDGET_OPTIONS: { value: BudgetMode; label: string }[] = [
   { value: "5000", label: "あと5,000円以内" },
   { value: "10000", label: "あと1万円以内" },
 ];
+export type TargetFilter = "all" | TargetGender;
 export type CoordFilters = {
-  query: string; idolId: string; season: string; scene: string; category: string; budget: BudgetMode;
+  query: string; idolId: string; season: string; scene: string; category: string; budget: BudgetMode; targetGender: TargetFilter;
 };
-export const EMPTY_FILTERS: CoordFilters = { query: "", idolId: "all", season: "all", scene: "all", category: "all", budget: "all" };
+export const EMPTY_FILTERS: CoordFilters = { query: "", idolId: "all", season: "all", scene: "all", category: "all", budget: "all", targetGender: "all" };
+export function coordTargetGender(coord: Coord, idols: Idol[] = []): TargetGender {
+  if (coord.targetGender) return coord.targetGender;
+  const idol = idols.find((i) => i.id === coord.idolId);
+  return idol?.gender === "female" ? "female" : idol?.gender === "male" ? "male" : "unisex";
+}
+// 性別設定への合い具合: 一致=2, ユニセックス=1, 不一致=0, 指定なしは全て同等
+export function genderMatch(coord: Coord, gender: GenderSetting | undefined, idols: Idol[] = []): number {
+  if (!gender || gender === "none") return 1;
+  const target = coordTargetGender(coord, idols);
+  if (target === gender) return 2;
+  if (target === "unisex") return 1;
+  return 0;
+}
 export function ownedCount(coord: Coord, states: ItemStates): number {
   return coord.items.filter((i) => states[i.id] === "owned").length;
 }
@@ -26,6 +40,7 @@ export function filterCoords(coords: Coord[], idols: Idol[], f: CoordFilters, st
     if (f.season !== "all" && c.season !== f.season) return false;
     if (f.scene !== "all" && c.scene !== f.scene) return false;
     if (f.category !== "all" && !c.items.some((i) => i.category === f.category)) return false;
+    if (f.targetGender !== "all" && coordTargetGender(c, idols) !== f.targetGender) return false;
     if (f.budget !== "all") {
       const rest = remainingYen(c, states);
       if (f.budget === "ownedOnly" && rest > 0) return false;
@@ -40,11 +55,12 @@ export function filterCoords(coords: Coord[], idols: Idol[], f: CoordFilters, st
   });
 }
 export type SortMode = "rank" | "owned" | "remaining";
-export function sortCoords(coords: Coord[], mode: SortMode, states: ItemStates): Coord[] {
+export function sortCoords(coords: Coord[], mode: SortMode, states: ItemStates, gender?: GenderSetting, idols: Idol[] = []): Coord[] {
   const list = [...coords];
-  if (mode === "owned") list.sort((a, b) => ownedCount(b, states) - ownedCount(a, states) || a.rankOrder - b.rankOrder);
-  else if (mode === "remaining") list.sort((a, b) => remainingYen(a, states) - remainingYen(b, states) || a.rankOrder - b.rankOrder);
-  else list.sort((a, b) => a.rankOrder - b.rankOrder);
+  const gm = (c: Coord) => genderMatch(c, gender, idols);
+  if (mode === "owned") list.sort((a, b) => ownedCount(b, states) - ownedCount(a, states) || gm(b) - gm(a) || a.rankOrder - b.rankOrder);
+  else if (mode === "remaining") list.sort((a, b) => remainingYen(a, states) - remainingYen(b, states) || gm(b) - gm(a) || a.rankOrder - b.rankOrder);
+  else list.sort((a, b) => gm(b) - gm(a) || a.rankOrder - b.rankOrder);
   return list;
 }
 export function uniqueValues(values: string[]): string[] {
@@ -58,11 +74,11 @@ export function seasonForDate(d: Date): Coord["season"] {
   return "春秋";
 }
 // 今日のおすすめ: 今の季節と手持ちを考慮し、日付で決定的に1件選ぶ（AI不使用）
-export function todayPick(coords: Coord[], states: ItemStates, date = new Date()): Coord | null {
+export function todayPick(coords: Coord[], states: ItemStates, date = new Date(), gender?: GenderSetting, idols: Idol[] = []): Coord | null {
   if (coords.length === 0) return null;
   const season = seasonForDate(date);
   const scored = coords
-    .map((c) => ({ c, s: c.total + (c.season === season ? 15 : 0) + ownedCount(c, states) * 5 - remainingYen(c, states) / 10000 }))
+    .map((c) => ({ c, s: c.total + (c.season === season ? 15 : 0) + ownedCount(c, states) * 5 - remainingYen(c, states) / 10000 + genderMatch(c, gender, idols) * 20 }))
     .sort((a, b) => b.s - a.s || a.c.rankOrder - b.c.rankOrder);
   const top = scored.slice(0, Math.min(5, scored.length));
   const dayKey = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
 import { SCENES } from "../../src/lib/types";
-import { Chip, HeightPicker, INK, LimeButton, MUTED, shared } from "../../src/components/ui";
+import { Chip, GenderPicker, HeightPicker, INK, LimeButton, MUTED, shared } from "../../src/components/ui";
 export default function Settings() {
   const { ready, loadError, settings, saveSettings, saved, itemStates, compareIds, customScenes, addScene, removeScene } = useApp();
   const router = useRouter();
@@ -24,9 +24,12 @@ export default function Settings() {
         <Text style={shared.kicker}>SETTINGS</Text>
         <Text style={shared.title}>設定</Text>
         {!!loadError && <Text style={styles.error}>{loadError}</Text>}
+        <Text style={shared.section}>性別</Text>
+        <Text style={shared.meta}>コーデの優先表示、おすすめ候補、今日のおすすめ、おすすめサイズに使います。指定しない場合はすべて表示します。変更は自動で保存されます。</Text>
+        <GenderPicker value={settings.gender ?? "none"} onChange={(g) => saveSettings({ ...settings, gender: g, setupDone: true })} />
         <Text style={shared.section}>身長</Text>
         <Text style={shared.meta}>おすすめサイズの表示に使います。変更は自動で保存されます。</Text>
-        <HeightPicker value={settings.heightCm} onChange={(h) => saveSettings({ heightCm: h, setupDone: true })} />
+        <HeightPicker value={settings.heightCm} onChange={(h) => saveSettings({ ...settings, heightCm: h, setupDone: true })} />
         <Text style={shared.section}>シーン</Text>
         <Text style={shared.meta}>コーデの場面です。探すの絞り込み、コーデ追加・編集、ブックマークのジャンルで共通に使えます。</Text>
         <Text style={styles.label}>標準シーン</Text>

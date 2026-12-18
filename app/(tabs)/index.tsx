@@ -5,7 +5,8 @@ import { useApp } from "../../src/lib/store";
 import { COORD_IMAGES } from "../../src/data/assets";
 import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 import { CoordRow } from "../../src/components/coord-row";
-import { BUDGET_OPTIONS, EMPTY_FILTERS, filterCoords, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
+import { BUDGET_OPTIONS, EMPTY_FILTERS, coordTargetGender, filterCoords, genderMatch, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
+import { TARGET_GENDER_OPTIONS, genderLabel, targetGenderLabel } from "../../src/lib/types";
 export default function Explore() {
   const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions } = useApp();
   const router = useRouter();
@@ -14,22 +15,26 @@ export default function Explore() {
   const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const archived = useMemo(() => new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId)), [saved]);
   const visible = useMemo(() => allCoords.filter((c) => !archived.has(c.id)), [allCoords, archived]);
-  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates), sort, itemStates), [visible, idols, filters, sort, itemStates]);
+  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates), sort, itemStates, settings.gender, idols), [visible, idols, filters, sort, itemStates, settings.gender]);
   const seasons = uniqueValues(allCoords.map((c) => c.season));
   const scenes = uniqueValues([...sceneOptions, ...allCoords.map((c) => c.scene)]);
   const categories = uniqueValues(allCoords.flatMap((c) => c.items.map((i) => i.category)));
-  const today = useMemo(() => todayPick(visible, itemStates), [visible, itemStates]);
+  const today = useMemo(() => todayPick(visible, itemStates, new Date(), settings.gender, idols), [visible, itemStates, settings.gender, idols]);
   const recommended = useMemo(() => {
     if (filters.idolId === "all") return [];
     const mine = visible.filter((c) => c.idolId === filters.idolId);
     const seasonsOf = new Set(mine.map((c) => c.season)); const scenesOf = new Set(mine.map((c) => c.scene));
     return visible.filter((c) => c.idolId !== filters.idolId)
-      .map((c) => ({ c, s: c.total + (seasonsOf.has(c.season) ? 8 : 0) + (scenesOf.has(c.scene) ? 8 : 0) }))
+      .map((c) => ({ c, s: c.total + (seasonsOf.has(c.season) ? 8 : 0) + (scenesOf.has(c.scene) ? 8 : 0) + genderMatch(c, settings.gender, idols) * 10 }))
       .sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.c);
-  }, [visible, filters.idolId]);
+  }, [visible, filters.idolId, settings.gender, idols]);
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
-  const top = visible[0];
+  const prioritized = sortCoords(visible, "rank", itemStates, settings.gender, idols);
+  const top = prioritized[0];
+  const orderedIdols = [...idols].sort((a, b) =>
+    (settings.gender && settings.gender !== "none" ? (b.gender === settings.gender ? 1 : 0) - (a.gender === settings.gender ? 1 : 0) : 0));
+  const femaleSampleCount = visible.filter((c) => coordTargetGender(c, idols) === "female").length;
   const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
   const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
   return (
@@ -37,7 +42,10 @@ export default function Explore() {
       <View style={shared.inner}>
         <Text style={shared.kicker}>K-POP LOOKBOOK</Text>
         <Text style={shared.title}>推しの私服を、{"\n"}自分の身長で着る。</Text>
-        <Text style={shared.meta}>身長 {settings.heightCm}cm で表示中（設定タブで変更できます）</Text>
+        <Text style={shared.meta}>性別 {genderLabel(settings.gender)} ・ 身長 {settings.heightCm}cm で表示中（設定タブで変更できます）</Text>
+        {settings.gender === "female" && (
+          <Text style={shared.meta}>女性向けサンプルはまだ{femaleSampleCount}件で、ジウのユニセックスコーデを優先表示しています。「＋ 自分のコーデを追加」から女性向けコーデを増やせます。</Text>
+        )}
         {!!loadError && <Text style={styles.error}>{loadError}</Text>}
         {today && (
           <Pressable onPress={() => router.push(`/coord/${today.id}`)} style={styles.todayCard}>
@@ -56,7 +64,7 @@ export default function Explore() {
           <View style={[shared.inner, { paddingTop: 16, paddingBottom: 0 }]}>
             <Text style={styles.rank}>No.1 / {top.total}点</Text>
             <Text style={styles.topTitle}>{top.title}</Text>
-            <Text style={shared.meta}>{idolName(top.idolId)} ・ {top.season} ・ {top.scene} ・ {top.sourceKind}</Text>
+            <Text style={shared.meta}>{idolName(top.idolId)} ・ {targetGenderLabel(coordTargetGender(top, idols))} ・ {top.season} ・ {top.scene} ・ {top.sourceKind}</Text>
           </View>
         </Pressable>
       )}
@@ -67,7 +75,12 @@ export default function Explore() {
         <Text style={styles.filterLabel}>アイドル</Text>
         <View style={styles.chips}>
           <Chip label="全員" on={filters.idolId === "all"} onPress={() => set({ idolId: "all" })} />
-          {idols.map((i) => <Chip key={i.id} label={i.name} on={filters.idolId === i.id} onPress={() => set({ idolId: i.id })} />)}
+          {orderedIdols.map((i) => <Chip key={i.id} label={i.name} on={filters.idolId === i.id} onPress={() => set({ idolId: i.id })} />)}
+        </View>
+        <Text style={styles.filterLabel}>対象</Text>
+        <View style={styles.chips}>
+          <Chip label="すべて" on={filters.targetGender === "all"} onPress={() => set({ targetGender: "all" })} />
+          {TARGET_GENDER_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={filters.targetGender === o.value} onPress={() => set({ targetGender: o.value })} />)}
         </View>
         <Text style={styles.filterLabel}>季節</Text>
         <View style={styles.chips}>

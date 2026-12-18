@@ -1,21 +1,36 @@
-export type UserSettings = { heightCm: number; setupDone: boolean };
+export type GenderSetting = "male" | "female" | "none";
+export type TargetGender = "male" | "female" | "unisex";
+export const GENDER_OPTIONS: { value: GenderSetting; label: string }[] = [
+  { value: "male", label: "男性" },
+  { value: "female", label: "女性" },
+  { value: "none", label: "指定しない" },
+];
+export const TARGET_GENDER_OPTIONS: { value: TargetGender; label: string }[] = [
+  { value: "male", label: "男性向け" },
+  { value: "female", label: "女性向け" },
+  { value: "unisex", label: "ユニセックス" },
+];
+export const genderLabel = (g?: GenderSetting) => GENDER_OPTIONS.find((o) => o.value === g)?.label ?? "指定しない";
+export const targetGenderLabel = (g?: TargetGender) => TARGET_GENDER_OPTIONS.find((o) => o.value === g)?.label ?? "ユニセックス";
+export type UserSettings = { heightCm: number; setupDone: boolean; gender?: GenderSetting };
 export type Idol = {
   id: string; name: string; groupName: string; memo?: string;
   photoUrl?: string; photoSourceUrl?: string; photoSourceLabel?: string;
+  gender?: TargetGender;
   photoStatus: "idle" | "loading" | "found" | "not_found" | "failed";
   isSample: boolean;
 };
 export type Item = {
   id: string; name: string; store: string; category: string; color: string;
   priceYen: number; priceCheckedOn: string; productUrl: string;
-  imageUrl?: string; imageAssetKey?: string; baseSize173: string; isArrange?: boolean;
+  imageUrl?: string; imageAssetKey?: string; baseSize173: string; isArrange?: boolean; targetGender?: TargetGender;
 };
 export type Coord = {
   id: string; idolId: string; title: string; rankOrder: number;
   season: "冬" | "春秋" | "夏"; scene: string; sourceKind: string;
   photoUrl?: string; photoAssetKey?: string; sourceUrl?: string; note?: string;
   scoreFit: number; scoreCospa: number; scoreMawashi: number; total: number;
-  items: Item[]; isUser?: boolean; createdAt?: number;
+  items: Item[]; isUser?: boolean; createdAt?: number; targetGender?: TargetGender;
 };
 export type SavedCategory = "未分類" | "着たい" | "試した" | "アーカイブ";
 export const SAVED_CATEGORIES: SavedCategory[] = ["未分類", "着たい", "試した", "アーカイブ"];

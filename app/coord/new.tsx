@@ -2,20 +2,21 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { ITEM_CATEGORIES, SEASONS, type Coord, type Item } from "../../src/lib/types";
-import { Chip, INK, LIME, MUTED, shared } from "../../src/components/ui";
+import { ITEM_CATEGORIES, SEASONS, type Coord, type Item, type TargetGender } from "../../src/lib/types";
+import { Chip, INK, LIME, MUTED, TargetGenderPicker, shared } from "../../src/components/ui";
 
-type ItemDraft = { id: string; name: string; price: string; url: string; category: string; store: string };
-const blankItem = (): ItemDraft => ({ id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: "", price: "", url: "", category: "トップス", store: "" });
+type ItemDraft = { id: string; name: string; price: string; url: string; category: string; store: string; targetGender: TargetGender };
+const blankItem = (targetGender: TargetGender = "unisex"): ItemDraft => ({ id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: "", price: "", url: "", category: "トップス", store: "", targetGender });
 
 export default function CoordForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { idols, userCoords, addCoord, updateCoord, removeCoord, scenes: sceneOptions, addScene } = useApp();
+  const { settings, idols, userCoords, addCoord, updateCoord, removeCoord, scenes: sceneOptions, addScene } = useApp();
   const router = useRouter();
   const existing = id ? userCoords.find((c) => c.id === id) : undefined;
   const [idolId, setIdolId] = useState(existing?.idolId ?? idols[0]?.id ?? "");
   const [title, setTitle] = useState(existing?.title ?? "");
   const [season, setSeason] = useState<Coord["season"]>(existing?.season ?? "春秋");
+  const [targetGender, setTargetGender] = useState<TargetGender>(existing?.targetGender ?? (settings.gender === "female" ? "female" : settings.gender === "male" ? "male" : "unisex"));
   const [scene, setScene] = useState(existing?.scene ?? sceneOptions[0]);
   const [newScene, setNewScene] = useState("");
   const [sceneNotice, setSceneNotice] = useState("");
@@ -24,7 +25,7 @@ export default function CoordForm() {
   const [photoUrl, setPhotoUrl] = useState(existing?.photoUrl ?? "");
   const [items, setItems] = useState<ItemDraft[]>(
     existing && existing.items.length > 0
-      ? existing.items.map((i) => ({ id: i.id, name: i.name, price: String(i.priceYen || ""), url: i.productUrl, category: i.category, store: i.store }))
+      ? existing.items.map((i) => ({ id: i.id, name: i.name, price: String(i.priceYen || ""), url: i.productUrl, category: i.category, store: i.store, targetGender: i.targetGender ?? existing.targetGender ?? "unisex" }))
       : [blankItem()],
   );
   const [error, setError] = useState("");
@@ -39,7 +40,7 @@ export default function CoordForm() {
     const builtItems: Item[] = items.filter((i) => i.name.trim()).map((i) => ({
       id: i.id, name: i.name.trim(), store: i.store.trim(), category: i.category, color: "",
       priceYen: Math.max(0, parseInt(i.price.replace(/[^0-9]/g, ""), 10) || 0),
-      priceCheckedOn: "", productUrl: i.url.trim(), baseSize173: "普段のサイズ",
+      priceCheckedOn: "", productUrl: i.url.trim(), baseSize173: "普段のサイズ", targetGender: i.targetGender,
     }));
     const coord: Coord = {
       id: existing?.id ?? `user-coord-${Date.now()}`,
@@ -47,7 +48,7 @@ export default function CoordForm() {
       season, scene, sourceKind: "自分で登録",
       photoUrl: photoUrl.trim() || undefined, note: note.trim() || undefined,
       scoreFit: 0, scoreCospa: 0, scoreMawashi: 0, total: 0,
-      items: builtItems, isUser: true, createdAt: existing?.createdAt ?? Date.now(),
+      items: builtItems, isUser: true, createdAt: existing?.createdAt ?? Date.now(), targetGender,
     };
     if (existing) await updateCoord(coord); else await addCoord(coord);
     router.replace(`/coord/${coord.id}`);
@@ -65,6 +66,8 @@ export default function CoordForm() {
         <View style={styles.chips}>
           {idols.map((i) => <Chip key={i.id} label={i.name} on={idolId === i.id} onPress={() => setIdolId(i.id)} />)}
         </View>
+        <Text style={styles.label}>性別向け</Text>
+        <TargetGenderPicker value={targetGender} onChange={setTargetGender} />
         <Text style={styles.label}>タイトル</Text>
         <TextInput style={shared.input} placeholder="例：黒ニット×ワイドデニム" value={title} onChangeText={setTitle} />
         <Text style={styles.label}>季節</Text>
@@ -95,6 +98,7 @@ export default function CoordForm() {
             <View style={styles.chips}>
               {ITEM_CATEGORIES.map((c) => <Chip key={c} label={c} on={item.category === c} onPress={() => patchItem(idx, { category: c })} />)}
             </View>
+            <TargetGenderPicker value={item.targetGender} onChange={(g) => patchItem(idx, { targetGender: g })} />
             <TextInput style={shared.input} placeholder="価格（円・任意）" value={item.price} onChangeText={(v) => patchItem(idx, { price: v })} keyboardType="numeric" />
             <TextInput style={shared.input} placeholder="店名（任意）" value={item.store} onChangeText={(v) => patchItem(idx, { store: v })} />
             <TextInput style={shared.input} placeholder="商品リンク（任意）" value={item.url} onChangeText={(v) => patchItem(idx, { url: v })} autoCapitalize="none" />
@@ -103,7 +107,7 @@ export default function CoordForm() {
             )}
           </View>
         ))}
-        <Pressable onPress={() => setItems([...items, blankItem()])}><Text style={shared.link}>＋ アイテムを追加</Text></Pressable>
+        <Pressable onPress={() => setItems([...items, blankItem(targetGender)])}><Text style={shared.link}>＋ アイテムを追加</Text></Pressable>
 
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Pressable onPress={save} style={styles.saveBtn}><Text style={styles.saveText}>{existing ? "変更を保存する" : "コーデを登録する"}</Text></Pressable>
