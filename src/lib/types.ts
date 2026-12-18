@@ -12,7 +12,14 @@ export const TARGET_GENDER_OPTIONS: { value: TargetGender; label: string }[] = [
 ];
 export const genderLabel = (g?: GenderSetting) => GENDER_OPTIONS.find((o) => o.value === g)?.label ?? "指定しない";
 export const targetGenderLabel = (g?: TargetGender) => TARGET_GENDER_OPTIONS.find((o) => o.value === g)?.label ?? "ユニセックス";
-export type UserSettings = { heightCm: number; setupDone: boolean; gender?: GenderSetting };
+export type UpdateInterval = "daily" | "weekly" | "manual";
+export const UPDATE_INTERVAL_OPTIONS: { value: UpdateInterval; label: string }[] = [
+  { value: "daily", label: "毎日" },
+  { value: "weekly", label: "週1回" },
+  { value: "manual", label: "手動のみ" },
+];
+export type UpdateInfo = { lastUpdatedAt: number; lastAdded: number };
+export type UserSettings = { heightCm: number; setupDone: boolean; gender?: GenderSetting; updateInterval?: UpdateInterval };
 export type Idol = {
   id: string; name: string; groupName: string; memo?: string;
   photoUrl?: string; photoSourceUrl?: string; photoSourceLabel?: string;
@@ -30,7 +37,7 @@ export type Coord = {
   season: "冬" | "春秋" | "夏"; scene: string; sourceKind: string;
   photoUrl?: string; photoAssetKey?: string; sourceUrl?: string; note?: string;
   scoreFit: number; scoreCospa: number; scoreMawashi: number; total: number;
-  items: Item[]; isUser?: boolean; isAuto?: boolean; autoKey?: string; createdAt?: number; targetGender?: TargetGender;
+  items: Item[]; isUser?: boolean; isAuto?: boolean; autoKey?: string; createdAt?: number; targetGender?: TargetGender; addedByUpdate?: boolean;
 };
 export type SavedCategory = "未分類" | "着たい" | "試した" | "アーカイブ";
 export const SAVED_CATEGORIES: SavedCategory[] = ["未分類", "着たい", "試した", "アーカイブ"];
@@ -53,5 +60,5 @@ export type BackupData = {
   app: "kpop-coord"; version: 1; exportedAt: string;
   settings: UserSettings; idols: Idol[]; saved: SavedCoord[]; itemStates: ItemStates;
   compareIds: string[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
-  customScenes: string[]; coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[];
+  customScenes: string[]; coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[]; updateInfo?: UpdateInfo;
 };

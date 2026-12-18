@@ -1,14 +1,15 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UserSettings, type WearLog } from "./types";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UpdateInfo, type UserSettings, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
-import { generateAutoCoords } from "./auto-coords";
+import { generateAutoCoords, generateUpdateCoords, updateDue } from "./auto-coords";
 type Ctx = {
   ready: boolean; loadError: string; settings: UserSettings; idols: Idol[];
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
   coords: Coord[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
   scenes: string[]; customScenes: string[];
   coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[];
+  updateInfo: UpdateInfo; runCoordUpdate: () => Promise<{ added: number; at: number }>;
   setCoordMeta: (coordId: string, meta: CoordMeta) => Promise<void>;
   recordView: (coordId: string) => Promise<void>;
   addSearchHistory: (q: string) => Promise<void>;
@@ -54,20 +55,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [coordMetas, setCoordMetas] = useState<CoordMetas>({});
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo>({ lastUpdatedAt: 0, lastAdded: 0 });
+  const updateRanRef = useRef(false);
   useEffect(() => { (async () => {
     try {
-      const [s, ids, sv, st, cp, uc, bm, wl, cs, cm, rc, sh] = await Promise.all([
+      const [s, ids, sv, st, cp, uc, bm, wl, cs, cm, rc, sh, ui] = await Promise.all([
         storage.loadSettings(), storage.loadIdols(), storage.loadSaved(),
         storage.loadItemStates(), storage.loadCompare(),
         storage.loadUserCoords(), storage.loadBookmarks(), storage.loadWearLogs(),
         storage.loadCustomScenes(), storage.loadCoordMetas(), storage.loadRecent(),
-        storage.loadSearchHistory(),
+        storage.loadSearchHistory(), storage.loadUpdateInfo(),
       ]);
       if (s) setSettings(s);
       setUserIdols(ids); setSaved(sv); setItemStates(st); setCompareIds(cp);
       setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
       setCustomScenes(cs.filter((x) => !SCENES.includes(x)));
-      setCoordMetas(cm); setRecentIds(rc); setSearchHistory(sh);
+      setCoordMetas(cm); setRecentIds(rc); setSearchHistory(sh); setUpdateInfo(ui);
+      // アプリ内自動更新: 間隔が経っていれば起動時に新着コーデを追加（AI不使用）
+      const loadedSettings = s ?? DEFAULT_SETTINGS;
+      if (!updateRanRef.current && loadedSettings.setupDone && updateDue(loadedSettings.updateInterval, ui.lastUpdatedAt)) {
+        updateRanRef.current = true;
+        const allIdols = [...SAMPLE_IDOLS, ...ids];
+        const generated = generateUpdateCoords(allIdols, loadedSettings, [...SAMPLE_COORDS, ...uc]);
+        const nextCoords = generated.length ? [...uc, ...generated] : uc;
+        if (generated.length) { setUserCoords(nextCoords); await storage.saveUserCoords(nextCoords); }
+        const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length };
+        setUpdateInfo(info); await storage.saveUpdateInfo(info);
+      }
     } catch {
       setLoadError("保存データを読み込めませんでした。初期設定から開きます。");
     }
@@ -79,7 +93,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, loadError, settings, idols: [...SAMPLE_IDOLS, ...userIdols],
     saved, itemStates, compareIds,
     coords: [...SAMPLE_COORDS, ...userCoords], userCoords, bookmarks, wearLogs,
-    customScenes, coordMetas, recentIds, searchHistory,
+    customScenes, coordMetas, recentIds, searchHistory, updateInfo,
+    runCoordUpdate: async () => {
+      const generated = generateUpdateCoords([...SAMPLE_IDOLS, ...userIdols], settings, [...SAMPLE_COORDS, ...userCoords]);
+      if (generated.length) {
+        const next = [...userCoords, ...generated];
+        setUserCoords(next); await storage.saveUserCoords(next);
+      }
+      const info = { lastUpdatedAt: Date.now(), lastAdded: generated.length };
+      setUpdateInfo(info); await storage.saveUpdateInfo(info);
+      return { added: generated.length, at: info.lastUpdatedAt };
+    },
     setCoordMeta: async (coordId, meta) => {
       const next = { ...coordMetas };
       if (!meta.memo.trim() && meta.tags.length === 0) delete next[coordId];
@@ -99,7 +123,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     exportBackup: () => ({
       app: "kpop-coord", version: 1, exportedAt: new Date().toISOString(),
       settings, idols: userIdols, saved, itemStates, compareIds, userCoords,
-      bookmarks, wearLogs, customScenes, coordMetas, recentIds, searchHistory,
+      bookmarks, wearLogs, customScenes, coordMetas, recentIds, searchHistory, updateInfo,
     }),
     importBackup: async (raw) => {
       let data: BackupData;
@@ -122,13 +146,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setItemStates(nextStates); setCompareIds(nextCompare); setUserCoords(nextCoords);
       setBookmarks(nextBookmarks); setWearLogs(nextWear); setCustomScenes(nextScenes);
       setCoordMetas(nextMetas); setRecentIds(nextRecent); setSearchHistory(nextHistory);
+      const nextUpdate = data.updateInfo && typeof data.updateInfo.lastUpdatedAt === "number" ? data.updateInfo : updateInfo;
+      setUpdateInfo(nextUpdate);
       await Promise.all([
         storage.saveSettings(nextSettings), storage.saveIdols(nextIdols), storage.saveSaved(nextSaved),
         storage.saveItemStates(nextStates), storage.saveCompare(nextCompare),
         storage.saveUserCoords(nextCoords), storage.saveBookmarks(nextBookmarks),
         storage.saveWearLogs(nextWear), storage.saveCustomScenes(nextScenes),
         storage.saveCoordMetas(nextMetas), storage.saveRecent(nextRecent),
-        storage.saveSearchHistory(nextHistory),
+        storage.saveSearchHistory(nextHistory), storage.saveUpdateInfo(nextUpdate),
       ]);
       return "";
     },
@@ -137,6 +163,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSettings(DEFAULT_SETTINGS); setUserIdols([]); setSaved([]); setItemStates({});
       setCompareIds([]); setUserCoords([]); setBookmarks([]); setWearLogs([]);
       setCustomScenes([]); setCoordMetas({}); setRecentIds([]); setSearchHistory([]);
+      setUpdateInfo({ lastUpdatedAt: 0, lastAdded: 0 });
     },
     scenes: [...SCENES, ...customScenes.filter((x) => !SCENES.includes(x))],
     addScene: async (name) => {

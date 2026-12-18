@@ -98,3 +98,84 @@ export function generateAutoCoords(idol: Idol, settings: UserSettings, existing:
   });
   return { coords, femaleItemShortage };
 }
+
+// ---- アプリ内自動更新 ----
+// 起動時に前回更新から間隔が経っていれば、登録アイドルごとに
+// 今の季節の未生成の型（なければ別組み合わせのバリエーション）から
+// 新しいおすすめコーデを1件ずつ追加する。AIは呼ばない。
+// 本人の新しい私服写真の取得ではなく、カタログ実商品のアレンジ提案。
+import { seasonForDate } from "./coords";
+import type { UpdateInterval } from "./types";
+
+export function updateDue(interval: UpdateInterval | undefined, lastUpdatedAt: number, now = Date.now()): boolean {
+  if (interval === "manual") return false;
+  if (!lastUpdatedAt) return true;
+  const span = interval === "daily" ? 86400000 : 7 * 86400000;
+  return now - lastUpdatedAt >= span;
+}
+
+export function generateUpdateCoords(idols: Idol[], settings: UserSettings, existing: Coord[], now = Date.now()): Coord[] {
+  const season = seasonForDate(new Date(now));
+  const byId = new Map(CATALOG_ITEMS.map((i) => [i.id, i]));
+  const existingKeys = new Set(existing.map((c) => c.autoKey ?? c.id));
+  const out: Coord[] = [];
+  for (const idol of idols) {
+    const target: TargetGender = idol.gender === "female" || idol.gender === "male" ? idol.gender
+      : settings.gender === "female" || settings.gender === "male" ? settings.gender : "unisex";
+    const seed = hashCode(`${idol.groupName}:${idol.name}`);
+    // 今の季節の型を優先し、未生成の型から選ぶ。全て生成済みならバリエーション番号を増やす。
+    const ordered = [...TEMPLATES].sort((a, b) =>
+      (b.season === season ? 1 : 0) - (a.season === season ? 1 : 0) || hashCode(a.key + seed) - hashCode(b.key + seed));
+    let picked: { t: Template; variant: number; autoKey: string } | null = null;
+    for (let variant = 0; variant < 20 && !picked; variant++) {
+      for (const t of ordered) {
+        const autoKey = variant === 0 ? `auto:${idol.id}:${t.key}` : `auto:${idol.id}:${t.key}:v${variant}`;
+        if (!existingKeys.has(autoKey)) { picked = { t, variant, autoKey }; break; }
+      }
+    }
+    if (!picked) continue;
+    const { t, variant, autoKey } = picked;
+    const items: Item[] = t.slots
+      .map((slot, si) => byId.get(slot[(seed + variant * 3 + si * 2) % slot.length]))
+      .filter((i): i is Item => !!i)
+      .map((i) => ({ ...i, isArrange: true }));
+    if (items.length < 2) continue;
+    const totalYen = items.reduce((s, i) => s + i.priceYen, 0);
+    const scoreCospa = Math.max(18, Math.min(29, Math.round(30 - totalYen / 1500)));
+    existingKeys.add(autoKey);
+    out.push({
+      id: `auto-${idol.id}-${t.key}${variant ? `-v${variant}` : ""}`,
+      idolId: idol.id,
+      title: `新着おすすめ：${t.title}`,
+      rankOrder: 850,
+      season: t.season,
+      scene: t.scene,
+      sourceKind: "おすすめコーデ（アレンジ提案・自動更新）",
+      note: `${t.note} ※自動更新で追加されたコーデです。${idol.name}本人の新しい私服写真の取得・再現ではなく、カタログの実商品で組んだアレンジ提案です。価格・リンクは各商品ページで確認できます。身長${settings.heightCm}cm向けのおすすめサイズは商品ごとに表示しています。`,
+      scoreFit: 34, scoreCospa, scoreMawashi: 27,
+      total: 34 + scoreCospa + 27,
+      items,
+      isUser: true,
+      isAuto: true,
+      autoKey,
+      createdAt: now,
+      targetGender: target,
+      addedByUpdate: true,
+    });
+  }
+  return out;
+}
+export function isNewCoord(c: Coord, now = Date.now()): boolean {
+  return !!c.addedByUpdate && !!c.createdAt && now - c.createdAt < 14 * 86400000;
+}
+
+export function nextUpdateAt(interval: UpdateInterval | undefined, lastUpdatedAt: number): number | null {
+  if (interval === "manual") return null;
+  if (!lastUpdatedAt) return Date.now();
+  return lastUpdatedAt + (interval === "daily" ? 86400000 : 7 * 86400000);
+}
+export function formatDateTime(ts: number): string {
+  if (!ts) return "まだ更新していません";
+  const d = new Date(ts);
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}

@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Bookmark, Coord, CoordMetas, GenderSetting, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
-export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false, gender: "none" };
+import type { Bookmark, Coord, CoordMetas, GenderSetting, Idol, ItemStates, SavedCoord, UpdateInfo, UserSettings, WearLog } from "./types";
+export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false, gender: "none", updateInterval: "weekly" };
 export function clampHeight(cm: number) { return Math.min(185, Math.max(150, Math.round(cm))); }
 export function sizeOffsetForHeight(cm: number) {
   if (cm <= 157) return -2; if (cm <= 165) return -1; if (cm <= 178) return 0; return 1;
@@ -28,7 +28,8 @@ const K_CUSTOM_SCENES = "kpopcoord.customScenes.v1";
 const K_COORD_METAS = "kpopcoord.coordMetas.v1";
 const K_RECENT = "kpopcoord.recent.v1";
 const K_SEARCH_HISTORY = "kpopcoord.searchHistory.v1";
-export const ALL_STORAGE_KEYS = [K_SETTINGS, K_IDOLS, K_SAVED, K_ITEM_STATES, K_COMPARE, K_USER_COORDS, K_BOOKMARKS, K_WEAR_LOGS, K_CUSTOM_SCENES, K_COORD_METAS, K_RECENT, K_SEARCH_HISTORY];
+const K_UPDATE_INFO = "kpopcoord.updateInfo.v1";
+export const ALL_STORAGE_KEYS = [K_SETTINGS, K_IDOLS, K_SAVED, K_ITEM_STATES, K_COMPARE, K_USER_COORDS, K_BOOKMARKS, K_WEAR_LOGS, K_CUSTOM_SCENES, K_COORD_METAS, K_RECENT, K_SEARCH_HISTORY, K_UPDATE_INFO];
 export const storage = {
   async loadSettings(): Promise<UserSettings | null> {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
@@ -90,5 +91,10 @@ export const storage = {
     return raw ? (JSON.parse(raw) as string[]).slice(0, 8) : [];
   },
   async saveSearchHistory(list: string[]) { await AsyncStorage.setItem(K_SEARCH_HISTORY, JSON.stringify(list.slice(0, 8))); },
+  async loadUpdateInfo(): Promise<UpdateInfo> {
+    const raw = await AsyncStorage.getItem(K_UPDATE_INFO);
+    return raw ? (JSON.parse(raw) as UpdateInfo) : { lastUpdatedAt: 0, lastAdded: 0 };
+  },
+  async saveUpdateInfo(info: UpdateInfo) { await AsyncStorage.setItem(K_UPDATE_INFO, JSON.stringify(info)); },
   async clearAll() { for (const k of ALL_STORAGE_KEYS) await AsyncStorage.removeItem(k); },
 };

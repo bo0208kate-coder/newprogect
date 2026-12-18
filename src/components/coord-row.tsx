@@ -5,6 +5,7 @@ import type { Coord } from "../lib/types";
 import { COORD_IMAGES } from "../data/assets";
 import { useApp } from "../lib/store";
 import { coordTargetGender, ownedCount, remainingYen } from "../lib/coords";
+import { isNewCoord } from "../lib/auto-coords";
 import { targetGenderLabel } from "../lib/types";
 import { INK, LIME, LINE, MUTED } from "./ui";
 // displayRank は「いま表示している一覧の中での順位」。渡されない画面では全体順位を出さない。
@@ -17,7 +18,7 @@ export function CoordRow({ coord, showCategory, displayRank }: { coord: Coord; s
   return (
     <View style={styles.row}>
       {(coord.isAuto || coord.isUser || displayRank !== undefined) && (
-        <Text style={styles.rank}>{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${displayRank}`}</Text>
+        <Text style={styles.rank}>{isNewCoord(coord) ? "NEW ・ " : ""}{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${displayRank}`}</Text>
       )}
       <Pressable style={styles.main} accessibilityRole="button" accessibilityLabel={`${coord.title}の詳細を開く`} onPress={() => router.push(`/coord/${coord.id}`)}>
         {coord.photoAssetKey && COORD_IMAGES[coord.photoAssetKey]

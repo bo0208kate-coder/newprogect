@@ -7,11 +7,13 @@ import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../
 import { CoordRow } from "../../src/components/coord-row";
 import { BUDGET_OPTIONS, EMPTY_FILTERS, SORT_OPTIONS, coordTargetGender, filterByGender, filterCoords, genderMatch, idolGenderAllowed, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 import { TARGET_GENDER_OPTIONS, genderLabel, targetGenderLabel } from "../../src/lib/types";
+import { formatDateTime, isNewCoord, nextUpdateAt } from "../../src/lib/auto-coords";
 export default function Explore() {
-  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions, coordMetas, recentIds, searchHistory, addSearchHistory, clearSearchHistory } = useApp();
+  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions, coordMetas, recentIds, searchHistory, addSearchHistory, clearSearchHistory, updateInfo, runCoordUpdate } = useApp();
   const router = useRouter();
   const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortMode>("rank");
+  const [updateNotice, setUpdateNotice] = useState("");
   const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
   // 性別設定を変えたら、前の性別の対象・アイドル絞り込みを引き継がない
   useEffect(() => { setFilters((f) => ({ ...f, targetGender: "all", idolId: "all" })); }, [settings.gender]);
@@ -21,6 +23,7 @@ export default function Explore() {
   const seasons = uniqueValues(allCoords.map((c) => c.season));
   const scenes = uniqueValues([...sceneOptions, ...allCoords.map((c) => c.scene)]);
   const categories = uniqueValues(allCoords.flatMap((c) => c.items.map((i) => i.category)));
+  const newCoords = useMemo(() => visible.filter((c) => isNewCoord(c)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)), [visible]);
   const today = useMemo(() => todayPick(visible, itemStates, new Date(), settings.gender, idols), [visible, itemStates, settings.gender, idols]);
   const recommended = useMemo(() => {
     if (filters.idolId === "all") return [];
@@ -61,6 +64,22 @@ export default function Explore() {
             <Text style={styles.todayTitle}>{today.title}</Text>
             <Text style={shared.meta}>{idolName(today.idolId)} ・ {today.season} ・ {today.scene} ・ あと買う分 ¥{today.items.filter((i) => itemStates[i.id] !== "owned").reduce((s, i) => s + i.priceYen, 0).toLocaleString()}</Text>
           </Pressable>
+        )}
+        <Text style={shared.meta}>
+          コーデ自動更新：{settings.updateInterval === "manual" ? "手動のみ" : settings.updateInterval === "daily" ? "毎日" : "週1回一斉"} ・ 最終更新 {formatDateTime(updateInfo.lastUpdatedAt)}
+          {nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt) ? ` ・ 次回 ${formatDateTime(nextUpdateAt(settings.updateInterval, updateInfo.lastUpdatedAt)!)}ごろ` : ""}
+        </Text>
+        {!!updateNotice && <Text style={shared.meta}>{updateNotice}</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel="今すぐコーデを更新する" style={styles.addBtn}
+          onPress={async () => { const r = await runCoordUpdate(); setUpdateNotice(r.added > 0 ? `新着コーデを${r.added}件追加しました。` : "追加できる新しいコーデはありませんでした。"); }}>
+          <Text style={styles.addText}>今すぐ更新する</Text>
+        </Pressable>
+        {newCoords.length > 0 && (
+          <View>
+            <Text style={shared.section}>新着コーデ（{newCoords.length}件）</Text>
+            <Text style={shared.meta}>自動更新で追加されたおすすめコーデ（アレンジ提案）です。本人の新しい私服写真ではありません。</Text>
+            {newCoords.slice(0, 10).map((c) => <CoordRow key={"new-" + c.id} coord={c} />)}
+          </View>
         )}
         <Pressable onPress={() => router.push("/coord/new")} style={styles.addBtn}>
           <Text style={styles.addText}>＋ 自分のコーデを追加</Text>
