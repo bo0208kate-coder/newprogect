@@ -6,6 +6,8 @@ import { SAMPLE_COORDS } from "../../src/data/seed";
 import { EmptyNote, INK, LINE, LimeButton, shared } from "../../src/components/ui";
 import { fetchIdolPhoto } from "../../src/lib/photo";
 import type { Idol } from "../../src/lib/types";
+import { suggestIdols, type IdolCandidate } from "../../src/data/idol-candidates";
+import { Chip } from "../../src/components/ui";
 export default function Idols() {
   const { ready, settings, idols, addIdol, updateIdol, removeIdol } = useApp();
   const [name, setName] = useState(""); const [group, setGroup] = useState("");
@@ -14,6 +16,16 @@ export default function Idols() {
   const [editing, setEditing] = useState<Idol | null>(null);
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
+  const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8 });
+  async function registerCandidate(c: IdolCandidate) {
+    const idol: Idol = { id: `user-${Date.now()}`, name: c.name, groupName: c.groupName, memo: "", photoStatus: "loading", isSample: false };
+    await addIdol(idol); setStatus(`${c.name}を登録しました。写真を探しています…`);
+    try {
+      const hit = await fetchIdolPhoto(idol.name, idol.groupName);
+      if (hit) { await updateIdol({ ...idol, photoUrl: hit.photoUrl, photoSourceUrl: hit.sourceUrl, photoSourceLabel: hit.label, photoStatus: "found" }); setStatus(`${c.name}を登録し、写真を自動で追加しました`); }
+      else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus(`${c.name}を登録しました。写真は見つかりませんでした`); }
+    } catch { await updateIdol({ ...idol, photoStatus: "failed" }); setStatus(`${c.name}を登録しました。写真の取得に失敗しました`); }
+  }
   async function register() {
     if (!name.trim()) { setStatus("名前を入力してください"); return; }
     const base: Idol = editing ?? { id: `user-${Date.now()}`, name: name.trim(), groupName: group.trim(), memo: memo.trim(), photoUrl: photoUrl.trim() || undefined, photoStatus: photoUrl.trim() ? "found" : "loading", isSample: false };
@@ -43,6 +55,15 @@ export default function Idols() {
         {!!status && <Text style={shared.meta}>{status}</Text>}
         <View style={{ height: 12 }} />
         <LimeButton label={editing ? "編集を保存" : "登録する"} onPress={register} />
+        {!editing && candidates.length > 0 && (
+          <View>
+            <Text style={shared.section}>おすすめ候補</Text>
+            <Text style={shared.meta}>同じグループや関連アイドルです。タップするとそのまま登録できます。</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
+              {candidates.map((c) => <Chip key={c.groupName + c.name} label={`${c.name}（${c.groupName}）＋`} on={false} onPress={() => registerCandidate(c)} />)}
+            </View>
+          </View>
+        )}
         {editing && <Pressable onPress={() => { setEditing(null); setName(""); setGroup(""); setMemo(""); setPhotoUrl(""); }}><Text style={[shared.link, { marginTop: 14 }]}>編集をやめる</Text></Pressable>}
         <Text style={shared.section}>登録済み</Text>
         {idols.map((i) => (

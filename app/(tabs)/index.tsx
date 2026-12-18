@@ -24,6 +24,14 @@ export default function Explore() {
   const top = visible[0];
   const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
   const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  const recommended = useMemo(() => {
+    if (filters.idolId === "all") return [];
+    const mine = visible.filter((c) => c.idolId === filters.idolId);
+    const seasonsOf = new Set(mine.map((c) => c.season)); const scenesOf = new Set(mine.map((c) => c.scene));
+    return visible.filter((c) => c.idolId !== filters.idolId)
+      .map((c) => ({ c, s: c.total + (seasonsOf.has(c.season) ? 8 : 0) + (scenesOf.has(c.scene) ? 8 : 0) }))
+      .sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.c);
+  }, [visible, filters.idolId]);
   return (
     <ScrollView style={shared.page}>
       <View style={shared.inner}>
@@ -76,6 +84,13 @@ export default function Explore() {
         <Text style={shared.section}>ランキング（{coords.length}件）</Text>
         {coords.map((c) => <CoordRow key={c.id} coord={c} />)}
         {coords.length === 0 && <EmptyNote text="条件に合うコーデがありません。検索語や絞り込みを変えてみてください。" />}
+        {recommended.length > 0 && (
+          <View>
+            <Text style={shared.section}>おすすめ候補</Text>
+            <Text style={shared.meta}>{idolName(filters.idolId)}と似た季節・シーンや、採点の高い他のアイドルのコーデです。</Text>
+            {recommended.map((c) => <CoordRow key={"rec-" + c.id} coord={c} />)}
+          </View>
+        )}
         {compareIds.length > 0 && (
           <View style={styles.compareBar}>
             <Text style={styles.compareText}>比較対象 {compareIds.length}/3件</Text>
