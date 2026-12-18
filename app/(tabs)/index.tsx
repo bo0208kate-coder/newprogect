@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
@@ -13,6 +13,8 @@ export default function Explore() {
   const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortMode>("rank");
   const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  // 性別設定を変えたら、前の性別の対象・アイドル絞り込みを引き継がない
+  useEffect(() => { setFilters((f) => ({ ...f, targetGender: "all", idolId: "all" })); }, [settings.gender]);
   const archived = useMemo(() => new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId)), [saved]);
   const visible = useMemo(() => filterByGender(allCoords.filter((c) => !archived.has(c.id)), settings.gender, idols), [allCoords, archived, settings.gender, idols]);
   const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates, coordMetas), sort, itemStates, settings.gender, idols), [visible, idols, filters, sort, itemStates, settings.gender, coordMetas]);
@@ -126,7 +128,7 @@ export default function Explore() {
         </View>
         {hasFilter && <Pressable onPress={() => setFilters(EMPTY_FILTERS)}><Text style={shared.link}>条件をすべて解除する</Text></Pressable>}
         <Text style={shared.section}>ランキング（{coords.length}件）</Text>
-        {coords.map((c) => <CoordRow key={c.id} coord={c} />)}
+        {coords.map((c, i) => <CoordRow key={c.id} coord={c} displayRank={sort === "rank" ? i + 1 : undefined} />)}
         {coords.length === 0 && <EmptyNote text="条件に合うコーデがありません。検索語や絞り込みを変えるか、自分のコーデを追加してみてください。"
           actionLabel="条件をすべて解除する" onAction={() => setFilters(EMPTY_FILTERS)} />}
         {recommended.length > 0 && (

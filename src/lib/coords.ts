@@ -16,7 +16,7 @@ export function coordTargetGender(coord: Coord, idols: Idol[] = []): TargetGende
   const idol = idols.find((i) => i.id === coord.idolId);
   return idol?.gender === "female" ? "female" : idol?.gender === "male" ? "male" : "unisex";
 }
-// 性別の厳密分離: 女性設定=女性向け+ユニセックスのみ、男性設定=男性向け+ユニセックスのみ、指定なし=全部
+// 性別の分離: 女性設定=女性向け+ユニセックスのみ、男性設定=男性向け+ユニセックスのみ、指定なし=全部
 export function genderAllowed(coord: Coord, gender: GenderSetting | undefined, idols: Idol[] = []): boolean {
   if (!gender || gender === "none") return true;
   const target = coordTargetGender(coord, idols);

@@ -49,7 +49,8 @@ function hashCode(s: string): number {
 export type AutoCoordResult = { coords: Coord[]; femaleItemShortage: boolean };
 
 export function generateAutoCoords(idol: Idol, settings: UserSettings, existing: Coord[]): AutoCoordResult {
-  const target: TargetGender = idol.gender === "female" ? "female" : idol.gender === "male" ? "male" : "unisex";
+  // 女性アイドルは女性向け、男性アイドルは男性向けで生成。性別不明は設定に合わせる（厳密分離で消えないように）
+  const target: TargetGender = idol.gender === "female" || idol.gender === "male" ? idol.gender : settings.gender === "female" || settings.gender === "male" ? settings.gender : "unisex";
   // カタログに女性向け商品があるか（現状は全てユニセックス）
   const femaleItems = CATALOG_ITEMS.filter((i) => i.targetGender === "female");
   const femaleItemShortage = target === "female" && femaleItems.length === 0;

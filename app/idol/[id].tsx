@@ -49,7 +49,7 @@ export default function IdolDetail() {
         </Pressable>
         {!!notice && <Text style={shared.meta}>{notice}</Text>}
         <Text style={shared.section}>{idol.name}のコーデ（{mine.length}件）</Text>
-        {mine.map((c) => <CoordRow key={c.id} coord={c} />)}
+        {mine.map((c, i) => <CoordRow key={c.id} coord={c} displayRank={i + 1} />)}
         {mine.length === 0 && (
           <EmptyNote text="このアイドルのコーデはまだありません。上のボタンで自動追加するか、自分でコーデを追加できます。"
             actionLabel="＋ 自分のコーデを追加" onAction={() => router.push("/coord/new")} />

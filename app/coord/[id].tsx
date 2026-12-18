@@ -4,12 +4,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
-import { coordTargetGender, ownedCount, priceStaleLabel, remainingYen, totalYen } from "../../src/lib/coords";
+import { coordTargetGender, filterByGender, ownedCount, priceStaleLabel, remainingYen, sortCoords, totalYen } from "../../src/lib/coords";
 import { SAVED_CATEGORIES, genderLabel, targetGenderLabel } from "../../src/lib/types";
 import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, wearLogs, addWearLog, removeWearLog, coordMetas, setCoordMeta, recordView } = useApp();
+  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, saved, wearLogs, addWearLog, removeWearLog, coordMetas, setCoordMeta, recordView } = useApp();
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const [wearMemo, setWearMemo] = useState("");
@@ -25,6 +25,10 @@ export default function CoordDetail() {
     </View>
   );
   const idol = idols.find((i) => i.id === coord.idolId);
+  // 順位は性別設定で表示されるコーデの中で1位から振り直す（全体順位は出さない）
+  const archivedIds = new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId));
+  const rankedVisible = sortCoords(filterByGender(allCoords.filter((c) => !archivedIds.has(c.id)), settings.gender, idols), "rank", itemStates, settings.gender, idols);
+  const displayRank = rankedVisible.findIndex((c) => c.id === coord.id) + 1;
   const inCompare = compareIds.includes(coord.id);
   const bar = (label: string, v: number, max: number) => (
     <View style={styles.barRow}>
@@ -38,7 +42,7 @@ export default function CoordDetail() {
       <PhotoBlock source={coord.photoAssetKey ? COORD_IMAGES[coord.photoAssetKey] : undefined} uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
-        <Text style={styles.rank}>{coord.isAuto ? "おすすめコーデ（アレンジ提案）" : coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
+        <Text style={styles.rank}>{coord.isAuto ? "おすすめコーデ（アレンジ提案）" : coord.isUser ? "MY COORD（自分で登録）" : displayRank > 0 ? `No.${displayRank} / ${coord.total}点` : `${coord.total}点`}</Text>
         <Text style={styles.title}>{coord.title}</Text>
         <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {targetGenderLabel(coordTargetGender(coord, idols))} ・ {coord.season} ・ {coord.scene}</Text>
         {!!idol && <Pressable onPress={() => router.push(`/idol/${idol.id}`)} accessibilityRole="button" accessibilityLabel={`${idol.name}の詳細を開く`}><Text style={[shared.link, { marginTop: 8 }]}>{idol.name}のコーデをもっと見る</Text></Pressable>}

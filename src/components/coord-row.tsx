@@ -7,7 +7,8 @@ import { useApp } from "../lib/store";
 import { coordTargetGender, ownedCount, remainingYen } from "../lib/coords";
 import { targetGenderLabel } from "../lib/types";
 import { INK, LIME, LINE, MUTED } from "./ui";
-export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?: boolean }) {
+// displayRank は「いま表示している一覧の中での順位」。渡されない画面では全体順位を出さない。
+export function CoordRow({ coord, showCategory, displayRank }: { coord: Coord; showCategory?: boolean; displayRank?: number }) {
   const router = useRouter();
   const { idols, itemStates, isSaved, savedCategory, toggleSaved, compareIds, toggleCompare, coordMetas } = useApp();
   const idol = idols.find((i) => i.id === coord.idolId);
@@ -15,7 +16,9 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
   const inCompare = compareIds.includes(coord.id);
   return (
     <View style={styles.row}>
-      <Text style={styles.rank}>{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${coord.rankOrder}`}</Text>
+      {(coord.isAuto || coord.isUser || displayRank !== undefined) && (
+        <Text style={styles.rank}>{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${displayRank}`}</Text>
+      )}
       <Pressable style={styles.main} accessibilityRole="button" accessibilityLabel={`${coord.title}の詳細を開く`} onPress={() => router.push(`/coord/${coord.id}`)}>
         {coord.photoAssetKey && COORD_IMAGES[coord.photoAssetKey]
           ? <Image source={COORD_IMAGES[coord.photoAssetKey]} style={styles.thumb} />

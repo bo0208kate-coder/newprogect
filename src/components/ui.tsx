@@ -94,10 +94,11 @@ export function GenderPicker({ value, onChange }: { value: GenderSetting; onChan
     </View>
   );
 }
-export function TargetGenderPicker({ value, onChange }: { value: TargetGender; onChange: (g: TargetGender) => void }) {
+export function TargetGenderPicker({ value, onChange, only }: { value: TargetGender; onChange: (g: TargetGender) => void; only?: TargetGender }) {
+  const options = only ? TARGET_GENDER_OPTIONS.filter((o) => o.value === only) : TARGET_GENDER_OPTIONS;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-      {TARGET_GENDER_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={value === o.value} onPress={() => onChange(o.value)} />)}
+      {options.map((o) => <Chip key={o.value} label={o.label} on={value === o.value} onPress={() => onChange(o.value)} />)}
     </View>
   );
 }

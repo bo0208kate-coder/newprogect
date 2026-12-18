@@ -65,7 +65,7 @@ export function suggestIdols(opts: {
       : rest;
     for (const g of ordered) GROUP_MEMBERS[g].slice(0, 2).forEach((m) => push(m, g));
   }
-  // 性別の厳密分離: 設定と異なる性別の候補は出さない（ユニセックスは可）
+  // 性別の分離: 設定と異なる性別の候補は出さない（ユニセックスは可）
   const filtered = opts.gender && opts.gender !== "none"
     ? out.filter((c) => c.gender === opts.gender || c.gender === "unisex")
     : out;
