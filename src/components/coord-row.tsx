@@ -15,7 +15,7 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
   const inCompare = compareIds.includes(coord.id);
   return (
     <View style={styles.row}>
-      <Text style={styles.rank}>{coord.isUser ? "MY COORD" : `No.${coord.rankOrder}`}</Text>
+      <Text style={styles.rank}>{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${coord.rankOrder}`}</Text>
       <Pressable style={styles.main} onPress={() => router.push(`/coord/${coord.id}`)}>
         {coord.photoAssetKey && COORD_IMAGES[coord.photoAssetKey]
           ? <Image source={COORD_IMAGES[coord.photoAssetKey]} style={styles.thumb} />

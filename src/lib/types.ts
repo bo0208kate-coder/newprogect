@@ -30,7 +30,7 @@ export type Coord = {
   season: "冬" | "春秋" | "夏"; scene: string; sourceKind: string;
   photoUrl?: string; photoAssetKey?: string; sourceUrl?: string; note?: string;
   scoreFit: number; scoreCospa: number; scoreMawashi: number; total: number;
-  items: Item[]; isUser?: boolean; createdAt?: number; targetGender?: TargetGender;
+  items: Item[]; isUser?: boolean; isAuto?: boolean; autoKey?: string; createdAt?: number; targetGender?: TargetGender;
 };
 export type SavedCategory = "未分類" | "着たい" | "試した" | "アーカイブ";
 export const SAVED_CATEGORIES: SavedCategory[] = ["未分類", "着たい", "試した", "アーカイブ"];

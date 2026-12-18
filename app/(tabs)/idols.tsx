@@ -8,30 +8,44 @@ import { genderLabel, targetGenderLabel, type Idol, type TargetGender } from "..
 import { suggestIdols, type IdolCandidate } from "../../src/data/idol-candidates";
 import { Chip } from "../../src/components/ui";
 export default function Idols() {
-  const { ready, settings, idols, addIdol, updateIdol, removeIdol, coords: allCoords } = useApp();
+  const { ready, settings, idols, addIdol, updateIdol, removeIdol, coords: allCoords, addAutoCoords } = useApp();
   const [name, setName] = useState(""); const [group, setGroup] = useState("");
   const [memo, setMemo] = useState(""); const [photoUrl, setPhotoUrl] = useState("");
   const [status, setStatus] = useState("");
+  const [generatingId, setGeneratingId] = useState("");
   const [editing, setEditing] = useState<Idol | null>(null);
   const [gender, setGender] = useState<TargetGender>(settings.gender === "female" ? "female" : settings.gender === "male" ? "male" : "unisex");
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
   const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8, gender: settings.gender });
+  async function autoAddCoords(idol: Idol): Promise<string> {
+    setGeneratingId(idol.id);
+    try {
+      const r = await addAutoCoords(idol);
+      const shortage = r.femaleItemShortage ? "（女性向け商品が不足のためユニセックス商品で構成）" : "";
+      return r.added > 0
+        ? `おすすめコーデを${r.added}件自動追加しました${shortage}`
+        : `おすすめコーデは追加済みです（全${r.total}件）`;
+    } finally { setGeneratingId(""); }
+  }
   async function registerCandidate(c: IdolCandidate) {
     const idol: Idol = { id: `user-${Date.now()}`, name: c.name, groupName: c.groupName, memo: "", gender: c.gender, photoStatus: "loading", isSample: false };
-    await addIdol(idol); setStatus(`${c.name}を登録しました。写真を探しています…`);
+    await addIdol(idol);
+    const coordMsg = await autoAddCoords(idol);
+    setStatus(`${c.name}を登録しました。${coordMsg}。写真を探しています…`);
     try {
       const hit = await fetchIdolPhoto(idol.name, idol.groupName);
-      if (hit) { await updateIdol({ ...idol, photoUrl: hit.photoUrl, photoSourceUrl: hit.sourceUrl, photoSourceLabel: hit.label, photoStatus: "found" }); setStatus(`${c.name}を登録し、写真を自動で追加しました`); }
-      else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus(`${c.name}を登録しました。写真は見つかりませんでした`); }
-    } catch { await updateIdol({ ...idol, photoStatus: "failed" }); setStatus(`${c.name}を登録しました。写真の取得に失敗しました`); }
+      if (hit) { await updateIdol({ ...idol, photoUrl: hit.photoUrl, photoSourceUrl: hit.sourceUrl, photoSourceLabel: hit.label, photoStatus: "found" }); setStatus(`${c.name}を登録し、写真と${coordMsg}`); }
+      else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus(`${c.name}を登録しました。${coordMsg}。写真は見つかりませんでした`); }
+    } catch { await updateIdol({ ...idol, photoStatus: "failed" }); setStatus(`${c.name}を登録しました。${coordMsg}。写真の取得に失敗しました`); }
   }
   async function register() {
     if (!name.trim()) { setStatus("名前を入力してください"); return; }
     const base: Idol = editing ?? { id: `user-${Date.now()}`, name: name.trim(), groupName: group.trim(), memo: memo.trim(), gender, photoUrl: photoUrl.trim() || undefined, photoStatus: photoUrl.trim() ? "found" : "loading", isSample: false };
     const idol: Idol = { ...base, name: name.trim(), groupName: group.trim(), memo: memo.trim(), gender, photoUrl: photoUrl.trim() || base.photoUrl };
     if (editing) await updateIdol(idol); else await addIdol(idol);
-    setStatus("保存しました"); setEditing(null);
+    const coordMsg = editing ? "" : await autoAddCoords(idol);
+    setStatus(editing ? "保存しました" : `保存しました。${coordMsg}`); setEditing(null);
     if (!idol.photoUrl) {
       setStatus("写真を探しています…");
       try {
@@ -79,6 +93,9 @@ export default function Idols() {
               </Text>
               {i.photoSourceUrl ? <Pressable onPress={() => Linking.openURL(i.photoSourceUrl!)}><Text style={shared.link}>写真の出典を開く</Text></Pressable> : null}
             </View>
+            <Pressable disabled={generatingId === i.id} onPress={async () => setStatus(`${i.name}：${await autoAddCoords(i)}`)}>
+              <Text style={[shared.link, { marginRight: 12 }]}>{generatingId === i.id ? "生成中…" : "コーデ自動追加"}</Text>
+            </Pressable>
             {!i.isSample && (
               <>
                 <Pressable onPress={() => { setEditing(i); setName(i.name); setGroup(i.groupName); setMemo(i.memo ?? ""); setPhotoUrl(i.photoUrl ?? ""); setGender(i.gender ?? "unisex"); }}><Text style={shared.link}>編集</Text></Pressable>
@@ -88,7 +105,7 @@ export default function Idols() {
           </View>
         ))}
         {idols.length === 0 && <EmptyNote text="登録されたアイドルはいません。" />}
-        <Text style={[shared.meta, { marginTop: 32 }]}>登録内容は端末内に保存されます。</Text>
+        <Text style={[shared.meta, { marginTop: 32 }]}>登録すると、カタログの実商品で組んだおすすめコーデ（アレンジ提案）が自動で追加されます。本人の私服写真の再現ではありません。登録内容とコーデは端末内に保存されます。</Text>
       </View>
     </ScrollView>
   );

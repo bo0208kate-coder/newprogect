@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { FALLBACK_SCENE, SCENES, type Bookmark, type Coord, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UserSettings, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
+import { generateAutoCoords } from "./auto-coords";
 type Ctx = {
   ready: boolean; loadError: string; settings: UserSettings; idols: Idol[];
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
@@ -10,6 +11,7 @@ type Ctx = {
   addScene: (name: string) => Promise<string>;
   removeScene: (name: string) => Promise<void>;
   addCoord: (c: Coord) => Promise<void>;
+  addAutoCoords: (idol: Idol) => Promise<{ added: number; total: number; femaleItemShortage: boolean }>;
   updateCoord: (c: Coord) => Promise<void>;
   removeCoord: (id: string) => Promise<void>;
   addBookmark: (b: Bookmark) => Promise<void>;
@@ -87,6 +89,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     },
     addCoord: async (c) => { const next = [...userCoords, c]; setUserCoords(next); await storage.saveUserCoords(next); },
+    addAutoCoords: async (idol) => {
+      const all = [...SAMPLE_COORDS, ...userCoords];
+      const { coords: generated, femaleItemShortage } = generateAutoCoords(idol, settings, all);
+      if (generated.length > 0) {
+        const next = [...userCoords, ...generated];
+        setUserCoords(next); await storage.saveUserCoords(next);
+      }
+      const total = all.filter((c) => c.idolId === idol.id).length + generated.length;
+      return { added: generated.length, total, femaleItemShortage };
+    },
     updateCoord: async (c) => { const next = userCoords.map((x) => (x.id === c.id ? c : x)); setUserCoords(next); await storage.saveUserCoords(next); },
     removeCoord: async (id) => {
       const next = userCoords.filter((x) => x.id !== id); setUserCoords(next); await storage.saveUserCoords(next);
@@ -101,7 +113,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     saveSettings: async (s) => { setSettings(s); await storage.saveSettings(s); },
     addIdol: async (i) => persistIdols([...userIdols, i]),
     updateIdol: async (i) => persistIdols(userIdols.map((x) => (x.id === i.id ? i : x))),
-    removeIdol: async (id) => persistIdols(userIdols.filter((x) => x.id !== id)),
+    removeIdol: async (id) => {
+      await persistIdols(userIdols.filter((x) => x.id !== id));
+      const removedIds = userCoords.filter((c) => c.idolId === id && c.isAuto).map((c) => c.id);
+      if (removedIds.length > 0) {
+        const next = userCoords.filter((c) => !removedIds.includes(c.id));
+        setUserCoords(next); await storage.saveUserCoords(next);
+        await persistSaved(saved.filter((s) => !removedIds.includes(s.coordId)));
+        const cp = compareIds.filter((x) => !removedIds.includes(x)); setCompareIds(cp); await storage.saveCompare(cp);
+      }
+    },
     isSaved: (coordId) => saved.some((s) => s.coordId === coordId),
     savedCategory: (coordId) => saved.find((s) => s.coordId === coordId)?.category ?? null,
     toggleSaved: async (coordId) => {

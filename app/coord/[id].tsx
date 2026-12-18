@@ -35,16 +35,16 @@ export default function CoordDetail() {
       <PhotoBlock source={coord.photoAssetKey ? COORD_IMAGES[coord.photoAssetKey] : undefined} uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
-        <Text style={styles.rank}>{coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
+        <Text style={styles.rank}>{coord.isAuto ? "おすすめコーデ（アレンジ提案）" : coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
         <Text style={styles.title}>{coord.title}</Text>
         <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {targetGenderLabel(coordTargetGender(coord, idols))} ・ {coord.season} ・ {coord.scene}</Text>
-        <Text style={shared.meta}>写真の種類：{coord.sourceKind}</Text>
+        <Text style={shared.meta}>{coord.isAuto ? `種類：${coord.sourceKind}（本人の私服写真ではありません）` : `写真の種類：${coord.sourceKind}`}</Text>
         {coord.isUser && (
           <Pressable onPress={() => router.push(`/coord/new?id=${coord.id}`)}><Text style={[shared.link, { marginTop: 8 }]}>このコーデを編集・削除する</Text></Pressable>
         )}
         {coord.sourceUrl
           ? <Pressable onPress={() => Linking.openURL(coord.sourceUrl!)}><Text style={[shared.link, { marginTop: 8 }]}>写真の出典を外部サイトで開く ↗</Text></Pressable>
-          : <Text style={shared.meta}>出典URLは未掲載です。</Text>}
+          : <Text style={shared.meta}>{coord.isAuto ? "写真の出典はありません（アレンジ提案のため）。商品の価格・リンクは下の各商品ページで確認できます。" : "出典URLは未掲載です。"}</Text>}
         {!!coord.note && <Text style={styles.note}>{coord.note}</Text>}
         <View style={styles.actions}>
           <Pressable onPress={() => toggleSaved(coord.id)} style={[styles.act, isSaved(coord.id) && styles.actOn]}>
@@ -77,7 +77,7 @@ export default function CoordDetail() {
             {bar("着回し", coord.scoreMawashi, 30)}
           </>
         )}
-        <Text style={shared.section}>再現アイテム（{genderLabel(settings.gender)}・{settings.heightCm}cm向け）</Text>
+        <Text style={shared.section}>{coord.isAuto ? "使用アイテム（カタログ実商品）" : "再現アイテム"}（{genderLabel(settings.gender)}・{settings.heightCm}cm向け）</Text>
         {settings.gender === "female" && <Text style={shared.meta}>おすすめサイズは女性設定に合わせて、基準より1サイズ下げて表示しています。</Text>}
         <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件 ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}（税込）</Text>
         {coord.items.length === 0 && <Text style={shared.meta}>商品情報は未掲載です。写真と商品画像の色・明度チェックを通してから掲載します。</Text>}

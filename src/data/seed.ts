@@ -57,6 +57,9 @@ const CATALOG: Record<string, Item> = {
 
 const it = (key: string, isArrange = false): Item => ({ ...CATALOG[key], imageAssetKey: key, isArrange, targetGender: CATALOG[key].targetGender ?? "unisex" });
 
+// 自動コーデ生成用の実カタログ（価格・直リンク・画像確認済み33商品）。全てユニセックス分類。
+export const CATALOG_ITEMS: Item[] = Object.keys(CATALOG).map((key) => it(key));
+
 export const SAMPLE_COORDS: Coord[] = [
   { id: "coord-1", photoAssetKey: "sungchan-2", idolId: "sungchan", targetGender: "male", title: "グレースウェット×黒の極太ワイドパンツ", rankOrder: 1, season: "春秋", scene: "通学", sourceKind: "空港", sourceUrl: "https://blog.kpopping.com/kpics/260113-riize-sungchan-at-hndgmp-airport", note: "上は中間グレー、下は黒〜チャコールの極太ワイドで明度差をつけるのが173cm映え。パンツは裾をスニーカーに少しためる。靴は写真のベージュ×黒スニーカーをオフホワイトで代用（アレンジ提案）。", scoreFit: 37, scoreCospa: 26, scoreMawashi: 28, total: 91, items: [it("sweat-smooth-gray"), it("baggy-slacks-black"), it("sneaker-white", true), it("tote-black")] },
   { id: "coord-2", photoAssetKey: "yeonjun-3", idolId: "yeonjun", targetGender: "male", title: "白ロンT（インスタライブ）", rankOrder: 2, season: "春秋", scene: "通学", sourceKind: "インスタライブ", sourceUrl: "https://txtzip.tistory.com/m/88", note: "インスタライブで着ていた白の長袖トップス。下半身は映っていないのでワイドジーンズで再現提案。白TはLでゆるく。", scoreFit: 35, scoreCospa: 27, scoreMawashi: 28, total: 90, items: [it("white-tee"), it("blue-jeans-wide"), it("sneaker-white")] },
