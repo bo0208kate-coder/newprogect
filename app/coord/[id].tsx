@@ -11,7 +11,7 @@ export default function CoordDetail() {
   const { settings, idols } = useApp();
   const router = useRouter();
   const coord = SAMPLE_COORDS.find((c) => c.id === id);
-  if (!coord) return <View style={styles.inner}><Text>コーデが見つからへん</Text></View>;
+  if (!coord) return <View style={styles.inner}><Text>コーデが見つかりません</Text></View>;
   const idol = idols.find((i) => i.id === coord.idolId);
   const total = coord.items.reduce((s, i) => s + i.priceYen, 0);
   const bar = (label: string, v: number, max: number) => (

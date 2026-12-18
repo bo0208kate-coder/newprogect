@@ -32,7 +32,7 @@ export default function Home() {
       try {
         const hit = await fetchIdolPhoto(idol.name, idol.groupName);
         if (hit) { await updateIdol({ ...idol, photoUrl: hit.photoUrl, photoSourceUrl: hit.sourceUrl, photoSourceLabel: hit.label, photoStatus: "found" }); setStatus("写真を自動で付けたで"); }
-        else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus("写真が見つからへんかった。写真URLを手で入れてな"); }
+        else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus("写真が見つかりませんでした。写真URLを手入力してください"); }
       } catch { await updateIdol({ ...idol, photoStatus: "failed" }); setStatus("写真取得に失敗した。写真URLを手で入れてな"); }
     }
     setName(""); setGroup(""); setMemo(""); setPhotoUrl("");

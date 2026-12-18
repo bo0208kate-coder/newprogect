@@ -11,7 +11,7 @@ export default function Setup() {
     <ScrollView style={styles.page} contentContainerStyle={styles.inner}>
       <Text style={styles.kicker}>SETUP</Text>
       <Text style={styles.title}>まず、身長を{"\n"}教えて。</Text>
-      <Text style={styles.sub}>推しの私服を、自分の身長で着るための基準やで。あとから変えられる。</Text>
+      <Text style={styles.sub}>推しの私服を、自分の身長で着るための基準です。あとから変更できます。</Text>
       <HeightPicker value={height} onChange={setHeight} />
       <View style={{ height: 24 }} />
       <LimeButton label="この身長ではじめる" onPress={async () => {
