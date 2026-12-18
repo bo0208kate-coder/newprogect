@@ -5,7 +5,7 @@ import { useApp } from "../../src/lib/store";
 import { EmptyNote, INK, LINE, LimeButton, TargetGenderPicker, shared } from "../../src/components/ui";
 import { fetchIdolPhoto } from "../../src/lib/photo";
 import { genderLabel, targetGenderLabel, type Idol, type TargetGender } from "../../src/lib/types";
-import { suggestIdols, type IdolCandidate } from "../../src/data/idol-candidates";
+import { GROUP_CANDIDATES, searchGroups, type GroupCandidate, type IdolCandidate } from "../../src/data/idol-candidates";
 import { Chip } from "../../src/components/ui";
 export default function Idols() {
   const { ready, settings, idols, addIdol, updateIdol, removeIdol, coords: allCoords, addAutoCoords } = useApp();
@@ -16,10 +16,13 @@ export default function Idols() {
   const [editing, setEditing] = useState<Idol | null>(null);
   const [gender, setGender] = useState<TargetGender>(settings.gender === "female" ? "female" : settings.gender === "male" ? "male" : "unisex");
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const [groupQuery, setGroupQuery] = useState("");
+  const [selectedGroup, setSelectedGroup] = useState<GroupCandidate | null>(null);
   const router = useRouter();
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
-  const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8, gender: settings.gender });
+  const groupCandidates = searchGroups(groupQuery, settings.gender, 30);
+  const registeredNames = new Set(idols.map((i) => i.name.trim().toLowerCase()));
   async function autoAddCoords(idol: Idol): Promise<string> {
     setGeneratingId(idol.id);
     try {
@@ -63,7 +66,39 @@ export default function Idols() {
       <View style={shared.inner}>
         <Text style={shared.kicker}>IDOLS</Text>
         <Text style={shared.title}>アイドル</Text>
-        <Text style={shared.section}>{editing ? "推しを編集" : "自分の推しを登録"}</Text>
+        {!editing && (
+          <View>
+            <Text style={shared.section}>グループから選ぶ</Text>
+            <Text style={shared.meta}>全{GROUP_CANDIDATES.length}グループから探せます。グループ名を入力して候補から選び、そのグループのメンバーだけが表示されます。メンバーをタップすると登録でき、写真とおすすめコーデも自動追加されます。</Text>
+            <TextInput style={[shared.input, { marginTop: 10 }]} placeholder="グループ名を入力（例：RIIZE、セブチ、aespa）" value={groupQuery}
+              onChangeText={(v) => { setGroupQuery(v); setSelectedGroup(null); }} autoCapitalize="none" />
+            {!selectedGroup && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
+                {groupCandidates.map((g) => (
+                  <Chip key={g.name} label={`${g.name}（${g.members.length}人）`} on={false}
+                    onPress={() => { setSelectedGroup(g); setGroupQuery(g.name); }} />
+                ))}
+                {groupCandidates.length === 0 && <Text style={shared.meta}>候補にありません。下の手入力で登録してください。</Text>}
+              </View>
+            )}
+            {selectedGroup && (
+              <View>
+                <Text style={[shared.meta, { marginTop: 12 }]}>{selectedGroup.name}のメンバー（{selectedGroup.members.length}人）</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
+                  {selectedGroup.members.map((m) => {
+                    const done = registeredNames.has(m.trim().toLowerCase());
+                    return <Chip key={m} label={done ? `${m} ✓登録済み` : `${m} ＋`} on={done}
+                      onPress={() => { if (!done) registerCandidate({ name: m, groupName: selectedGroup.name, gender: selectedGroup.gender }); }} />;
+                  })}
+                </View>
+                <Pressable onPress={() => { setSelectedGroup(null); setGroupQuery(""); }} accessibilityRole="button" accessibilityLabel="グループ選択を解除">
+                  <Text style={[shared.link, { marginTop: 10 }]}>別のグループを選ぶ</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        )}
+        <Text style={shared.section}>{editing ? "推しを編集" : "手入力で登録（候補にない場合）"}</Text>
         <TextInput style={shared.input} placeholder="名前（例：ミンギュ）" value={name} onChangeText={setName} />
         <TextInput style={shared.input} placeholder="グループ（例：SEVENTEEN）" value={group} onChangeText={setGroup} />
         <Text style={shared.meta}>性別向け（おすすめやコーデの優先表示に使います）</Text>
@@ -73,15 +108,6 @@ export default function Idols() {
         {!!status && <Text style={shared.meta}>{status}</Text>}
         <View style={{ height: 12 }} />
         <LimeButton label={editing ? "編集を保存" : "登録する"} onPress={register} />
-        {!editing && candidates.length > 0 && (
-          <View>
-            <Text style={shared.section}>おすすめ候補</Text>
-            <Text style={shared.meta}>同じグループや関連アイドルです。性別設定（{genderLabel(settings.gender)}）に合う候補だけ表示しています。タップするとそのまま登録でき、おすすめコーデも自動追加されます。</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
-              {candidates.map((c) => <Chip key={c.groupName + c.name} label={`${c.name}（${c.groupName}）＋`} on={false} onPress={() => registerCandidate(c)} />)}
-            </View>
-          </View>
-        )}
         {editing && <Pressable onPress={() => { setEditing(null); setName(""); setGroup(""); setMemo(""); setPhotoUrl(""); }}><Text style={[shared.link, { marginTop: 14 }]}>編集をやめる</Text></Pressable>}
         <Text style={shared.section}>登録済み</Text>
         {idols.map((i) => (
