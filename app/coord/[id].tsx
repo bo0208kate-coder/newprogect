@@ -4,12 +4,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
-import { coordTargetGender, filterByGender, ownedCount, priceStaleLabel, remainingYen, sortCoords, totalYen } from "../../src/lib/coords";
+import { coordTargetGender, filterByGender, ownedCount, priceStaleLabel, sortCoords, totalYen } from "../../src/lib/coords";
+import { findSubstitute, remainingYenWithSubstitutes, substitutedCount } from "../../src/lib/wardrobe";
 import { SAVED_CATEGORIES, genderLabel, targetGenderLabel } from "../../src/lib/types";
 import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, saved, wearLogs, addWearLog, removeWearLog, coordMetas, setCoordMeta, recordView } = useApp();
+  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, saved, wearLogs, addWearLog, removeWearLog, coordMetas, setCoordMeta, recordView, wardrobe, substitutes, setSubstitute } = useApp();
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const [wearMemo, setWearMemo] = useState("");
@@ -99,10 +100,17 @@ export default function CoordDetail() {
         )}
         <Text style={shared.section}>{coord.isAuto ? "使用アイテム（カタログ実商品）" : "再現アイテム"}（{genderLabel(settings.gender)}・{settings.heightCm}cm向け）</Text>
         {settings.gender === "female" && <Text style={shared.meta}>おすすめサイズは女性設定に合わせて、基準より1サイズ下げて表示しています。</Text>}
-        <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件 ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}（税込）</Text>
+        <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件{substitutedCount(coord, itemStates, substitutes) > 0 ? ` ・ 手持ち服で代用 ${substitutedCount(coord, itemStates, substitutes)}件` : ""} ・ あと買う分 ¥{remainingYenWithSubstitutes(coord, itemStates, substitutes).toLocaleString()}（税込）</Text>
+        {wardrobe.length === 0 && (
+          <Pressable onPress={() => router.push("/wardrobe")} accessibilityRole="button" accessibilityLabel="手持ち服を登録する">
+            <Text style={[shared.link, { marginTop: 8 }]}>自分の服を登録すると、代用できるアイテムが分かります</Text>
+          </Pressable>
+        )}
         {coord.items.length === 0 && <Text style={shared.meta}>商品情報は未掲載です。写真と商品画像の色・明度チェックを通してから掲載します。</Text>}
         {coord.items.map((item) => {
           const state = itemStates[item.id];
+          const substitute = state === "owned" ? null : findSubstitute(item, wardrobe);
+          const substituting = !!substitutes[item.id];
           return (
             <View key={item.id} style={styles.item}>
               {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
@@ -116,6 +124,16 @@ export default function CoordDetail() {
                   <Chip label="持っている" on={state === "owned"} onPress={() => setItemState(item.id, state === "owned" ? null : "owned")} />
                   <Chip label="欲しい" on={state === "want"} onPress={() => setItemState(item.id, state === "want" ? null : "want")} />
                 </View>
+                {!!substitute && (
+                  <View style={styles.subBox}>
+                    <Text style={styles.subText}>手持ちで代用可：「{substitute.wardrobe.name}」（{substitute.wardrobe.category}・{substitute.wardrobe.color}）が色・種別とも近いです。</Text>
+                    <View style={styles.chips}>
+                      <Chip label={substituting ? "代用中（あと買う分から除外）" : "手持ち服で代用する"}
+                        on={substituting}
+                        onPress={() => setSubstitute(item.id, substituting ? null : substitute.wardrobe.id)} />
+                    </View>
+                  </View>
+                )}
                 {!!item.productUrl && (
                   <Pressable onPress={() => Linking.openURL(item.productUrl).catch(() => setNotice("商品ページを開けませんでした。リンク先が変わっている可能性があります。"))} accessibilityRole="link" accessibilityLabel={`${item.name}の商品ページを外部サイトで開く`} style={styles.buyBtn}>
                     <Text style={styles.buyText}>{item.store ? `${item.store}の` : ""}商品ページを外部サイトで開く ↗</Text>
@@ -200,4 +218,6 @@ const styles = StyleSheet.create({
   wearText: { fontSize: 14, fontWeight: "800", color: INK },
   wearRow: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: LINE, paddingVertical: 12, marginTop: 8 },
   wearDate: { fontSize: 15, fontWeight: "800", fontStyle: "italic", color: INK },
+  subBox: { borderWidth: 1, borderColor: INK, padding: 10, marginTop: 12 },
+  subText: { fontSize: 13, color: INK, lineHeight: 19 },
 });

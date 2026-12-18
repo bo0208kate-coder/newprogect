@@ -55,10 +55,19 @@ export type Bookmark = {
 };
 export type WearLog = { id: string; coordId: string; date: string; memo: string; createdAt: number };
 export type CoordMeta = { memo: string; tags: string[] };
+// 手持ち服: 自分の服を写真で登録したもの
+export type WardrobeItem = {
+  id: string; name: string; category: string; color: string; colorHex?: string;
+  season: Coord["season"] | "通年"; photoUrl?: string; memo?: string; createdAt: number;
+};
+export const WARDROBE_SEASONS: WardrobeItem["season"][] = ["通年", "冬", "春秋", "夏"];
+// 代用: コーデのアイテムID -> 代用する手持ち服ID（入っている間は「あと買う分」から除外）
+export type SubstituteStates = Record<string, string>;
 export type CoordMetas = Record<string, CoordMeta>;
 export type BackupData = {
   app: "kpop-coord"; version: 1; exportedAt: string;
   settings: UserSettings; idols: Idol[]; saved: SavedCoord[]; itemStates: ItemStates;
   compareIds: string[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
   customScenes: string[]; coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[]; updateInfo?: UpdateInfo;
+  wardrobe?: WardrobeItem[]; substitutes?: SubstituteStates;
 };

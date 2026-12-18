@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Bookmark, Coord, CoordMetas, GenderSetting, Idol, ItemStates, SavedCoord, UpdateInfo, UserSettings, WearLog } from "./types";
+import type { Bookmark, Coord, CoordMetas, GenderSetting, Idol, ItemStates, SavedCoord, SubstituteStates, UpdateInfo, UserSettings, WardrobeItem, WearLog } from "./types";
 export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false, gender: "none", updateInterval: "weekly" };
 export function clampHeight(cm: number) { return Math.min(185, Math.max(150, Math.round(cm))); }
 export function sizeOffsetForHeight(cm: number) {
@@ -29,7 +29,9 @@ const K_COORD_METAS = "kpopcoord.coordMetas.v1";
 const K_RECENT = "kpopcoord.recent.v1";
 const K_SEARCH_HISTORY = "kpopcoord.searchHistory.v1";
 const K_UPDATE_INFO = "kpopcoord.updateInfo.v1";
-export const ALL_STORAGE_KEYS = [K_SETTINGS, K_IDOLS, K_SAVED, K_ITEM_STATES, K_COMPARE, K_USER_COORDS, K_BOOKMARKS, K_WEAR_LOGS, K_CUSTOM_SCENES, K_COORD_METAS, K_RECENT, K_SEARCH_HISTORY, K_UPDATE_INFO];
+const K_WARDROBE = "kpopcoord.wardrobe.v1";
+const K_SUBSTITUTES = "kpopcoord.substitutes.v1";
+export const ALL_STORAGE_KEYS = [K_SETTINGS, K_IDOLS, K_SAVED, K_ITEM_STATES, K_COMPARE, K_USER_COORDS, K_BOOKMARKS, K_WEAR_LOGS, K_CUSTOM_SCENES, K_COORD_METAS, K_RECENT, K_SEARCH_HISTORY, K_UPDATE_INFO, K_WARDROBE, K_SUBSTITUTES];
 export const storage = {
   async loadSettings(): Promise<UserSettings | null> {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
@@ -96,5 +98,15 @@ export const storage = {
     return raw ? (JSON.parse(raw) as UpdateInfo) : { lastUpdatedAt: 0, lastAdded: 0 };
   },
   async saveUpdateInfo(info: UpdateInfo) { await AsyncStorage.setItem(K_UPDATE_INFO, JSON.stringify(info)); },
+  async loadWardrobe(): Promise<WardrobeItem[]> {
+    const raw = await AsyncStorage.getItem(K_WARDROBE);
+    return raw ? (JSON.parse(raw) as WardrobeItem[]).filter((w) => w && w.id && w.name) : [];
+  },
+  async saveWardrobe(list: WardrobeItem[]) { await AsyncStorage.setItem(K_WARDROBE, JSON.stringify(list)); },
+  async loadSubstitutes(): Promise<SubstituteStates> {
+    const raw = await AsyncStorage.getItem(K_SUBSTITUTES);
+    return raw ? (JSON.parse(raw) as SubstituteStates) : {};
+  },
+  async saveSubstitutes(s: SubstituteStates) { await AsyncStorage.setItem(K_SUBSTITUTES, JSON.stringify(s)); },
   async clearAll() { for (const k of ALL_STORAGE_KEYS) await AsyncStorage.removeItem(k); },
 };

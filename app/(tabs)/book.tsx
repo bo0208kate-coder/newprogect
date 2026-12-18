@@ -8,7 +8,7 @@ import { CoordRow } from "../../src/components/coord-row";
 import { filterByGender } from "../../src/lib/coords";
 type Tab = "すべて" | SavedCategory;
 export default function Book() {
-  const { ready, settings, saved, setSavedCategory, toggleSaved, coords: allCoordsRaw, itemStates, bookmarks, idols } = useApp();
+  const { ready, settings, saved, setSavedCategory, toggleSaved, coords: allCoordsRaw, itemStates, bookmarks, idols, wardrobe } = useApp();
   const allCoords = filterByGender(allCoordsRaw, settings.gender, idols);
   const router = useRouter();
   const wantCount = useMemo(() => new Set(allCoords.flatMap((c) => c.items.filter((i) => itemStates[i.id] === "want").map((i) => i.id))).size, [allCoords, itemStates]);
@@ -30,6 +30,7 @@ export default function Book() {
           <Pressable onPress={() => router.push("/shopping")} style={styles.linkBtn}><Text style={styles.linkText}>買い物リスト（{wantCount}件）</Text></Pressable>
           <Pressable onPress={() => router.push("/bookmarks")} style={styles.linkBtn}><Text style={styles.linkText}>ブックマーク（{bookmarks.length}件）</Text></Pressable>
           <Pressable onPress={() => router.push("/coord/new")} style={styles.linkBtn}><Text style={styles.linkText}>＋ コーデを追加</Text></Pressable>
+          <Pressable onPress={() => router.push("/wardrobe")} style={styles.linkBtn}><Text style={styles.linkText}>手持ち服（{wardrobe.length}件）</Text></Pressable>
         </View>
         <View style={styles.chips}>
           {(["すべて", ...SAVED_CATEGORIES] as Tab[]).map((t) => (

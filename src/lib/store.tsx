@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UpdateInfo, type UserSettings, type WearLog } from "./types";
+import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type SubstituteStates, type UpdateInfo, type UserSettings, type WardrobeItem, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
 import { generateAutoCoords, generateUpdateCoords, updateDue, weekKey } from "./auto-coords";
@@ -10,6 +10,11 @@ type Ctx = {
   scenes: string[]; customScenes: string[];
   coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[];
   updateInfo: UpdateInfo; runCoordUpdate: () => Promise<{ added: number; at: number }>;
+  wardrobe: WardrobeItem[]; substitutes: SubstituteStates;
+  addWardrobe: (w: WardrobeItem) => Promise<void>;
+  updateWardrobe: (w: WardrobeItem) => Promise<void>;
+  removeWardrobe: (id: string) => Promise<void>;
+  setSubstitute: (itemId: string, wardrobeId: string | null) => Promise<void>;
   setCoordMeta: (coordId: string, meta: CoordMeta) => Promise<void>;
   recordView: (coordId: string) => Promise<void>;
   addSearchHistory: (q: string) => Promise<void>;
@@ -56,21 +61,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo>({ lastUpdatedAt: 0, lastAdded: 0 });
+  const [wardrobe, setWardrobe] = useState<WardrobeItem[]>([]);
+  const [substitutes, setSubstitutes] = useState<SubstituteStates>({});
   const updateRanRef = useRef(false);
   useEffect(() => { (async () => {
     try {
-      const [s, ids, sv, st, cp, uc, bm, wl, cs, cm, rc, sh, ui] = await Promise.all([
+      const [s, ids, sv, st, cp, uc, bm, wl, cs, cm, rc, sh, ui, wd, sb] = await Promise.all([
         storage.loadSettings(), storage.loadIdols(), storage.loadSaved(),
         storage.loadItemStates(), storage.loadCompare(),
         storage.loadUserCoords(), storage.loadBookmarks(), storage.loadWearLogs(),
         storage.loadCustomScenes(), storage.loadCoordMetas(), storage.loadRecent(),
         storage.loadSearchHistory(), storage.loadUpdateInfo(),
+        storage.loadWardrobe(), storage.loadSubstitutes(),
       ]);
       if (s) setSettings(s);
       setUserIdols(ids); setSaved(sv); setItemStates(st); setCompareIds(cp);
       setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
       setCustomScenes(cs.filter((x) => !SCENES.includes(x)));
       setCoordMetas(cm); setRecentIds(rc); setSearchHistory(sh); setUpdateInfo(ui);
+      setWardrobe(wd); setSubstitutes(sb);
       // アプリ内自動更新: 毎週月曜日が一斉更新日。月曜以降の初回起動で全員分を更新（AI不使用、同じ週は二重更新しない）
       const loadedSettings = s ?? DEFAULT_SETTINGS;
       if (!updateRanRef.current && loadedSettings.setupDone && updateDue(ui)) {
@@ -93,7 +102,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, loadError, settings, idols: [...SAMPLE_IDOLS, ...userIdols],
     saved, itemStates, compareIds,
     coords: [...SAMPLE_COORDS, ...userCoords], userCoords, bookmarks, wearLogs,
-    customScenes, coordMetas, recentIds, searchHistory, updateInfo,
+    customScenes, coordMetas, recentIds, searchHistory, updateInfo, wardrobe, substitutes,
+    addWardrobe: async (w) => { const next = [w, ...wardrobe]; setWardrobe(next); await storage.saveWardrobe(next); },
+    updateWardrobe: async (w) => { const next = wardrobe.map((x) => (x.id === w.id ? w : x)); setWardrobe(next); await storage.saveWardrobe(next); },
+    removeWardrobe: async (id) => {
+      const next = wardrobe.filter((x) => x.id !== id); setWardrobe(next); await storage.saveWardrobe(next);
+      const sb = Object.fromEntries(Object.entries(substitutes).filter(([, v]) => v !== id));
+      if (Object.keys(sb).length !== Object.keys(substitutes).length) { setSubstitutes(sb); await storage.saveSubstitutes(sb); }
+    },
+    setSubstitute: async (itemId, wardrobeId) => {
+      const next = { ...substitutes };
+      if (wardrobeId) next[itemId] = wardrobeId; else delete next[itemId];
+      setSubstitutes(next); await storage.saveSubstitutes(next);
+    },
     runCoordUpdate: async () => {
       const generated = generateUpdateCoords([...SAMPLE_IDOLS, ...userIdols], settings, [...SAMPLE_COORDS, ...userCoords]);
       if (generated.length) {
@@ -123,7 +144,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     exportBackup: () => ({
       app: "kpop-coord", version: 1, exportedAt: new Date().toISOString(),
       settings, idols: userIdols, saved, itemStates, compareIds, userCoords,
-      bookmarks, wearLogs, customScenes, coordMetas, recentIds, searchHistory, updateInfo,
+      bookmarks, wearLogs, customScenes, coordMetas, recentIds, searchHistory, updateInfo, wardrobe, substitutes,
     }),
     importBackup: async (raw) => {
       let data: BackupData;
@@ -148,6 +169,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCoordMetas(nextMetas); setRecentIds(nextRecent); setSearchHistory(nextHistory);
       const nextUpdate = data.updateInfo && typeof data.updateInfo.lastUpdatedAt === "number" ? data.updateInfo : updateInfo;
       setUpdateInfo(nextUpdate);
+      const nextWardrobe = arr<WardrobeItem>(data.wardrobe).filter((w) => w && w.id && w.name);
+      const nextSubstitutes = data.substitutes && typeof data.substitutes === "object" ? data.substitutes : {};
+      setWardrobe(nextWardrobe); setSubstitutes(nextSubstitutes);
       await Promise.all([
         storage.saveSettings(nextSettings), storage.saveIdols(nextIdols), storage.saveSaved(nextSaved),
         storage.saveItemStates(nextStates), storage.saveCompare(nextCompare),
@@ -155,6 +179,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         storage.saveWearLogs(nextWear), storage.saveCustomScenes(nextScenes),
         storage.saveCoordMetas(nextMetas), storage.saveRecent(nextRecent),
         storage.saveSearchHistory(nextHistory), storage.saveUpdateInfo(nextUpdate),
+        storage.saveWardrobe(nextWardrobe), storage.saveSubstitutes(nextSubstitutes),
       ]);
       return "";
     },
@@ -164,6 +189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCompareIds([]); setUserCoords([]); setBookmarks([]); setWearLogs([]);
       setCustomScenes([]); setCoordMetas({}); setRecentIds([]); setSearchHistory([]);
       setUpdateInfo({ lastUpdatedAt: 0, lastAdded: 0 });
+      setWardrobe([]); setSubstitutes({});
     },
     scenes: [...SCENES, ...customScenes.filter((x) => !SCENES.includes(x))],
     addScene: async (name) => {
