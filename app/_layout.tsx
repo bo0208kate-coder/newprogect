@@ -3,7 +3,12 @@ import { AppProvider } from "../src/lib/store";
 export default function Layout() {
   return (
     <AppProvider>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="setup" />
+        <Stack.Screen name="coord/[id]" />
+        <Stack.Screen name="compare" />
+      </Stack>
     </AppProvider>
   );
 }

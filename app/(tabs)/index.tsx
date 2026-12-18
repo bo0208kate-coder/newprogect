@@ -1,0 +1,102 @@
+import React, { useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Redirect, useRouter } from "expo-router";
+import { useApp } from "../../src/lib/store";
+import { SAMPLE_COORDS } from "../../src/data/seed";
+import { COORD_IMAGES } from "../../src/data/assets";
+import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
+import { CoordRow } from "../../src/components/coord-row";
+import { EMPTY_FILTERS, filterCoords, sortCoords, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
+export default function Explore() {
+  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare } = useApp();
+  const router = useRouter();
+  const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
+  const [sort, setSort] = useState<SortMode>("rank");
+  const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const archived = useMemo(() => new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId)), [saved]);
+  const visible = useMemo(() => SAMPLE_COORDS.filter((c) => !archived.has(c.id)), [archived]);
+  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters), sort, itemStates), [visible, idols, filters, sort, itemStates]);
+  const seasons = uniqueValues(SAMPLE_COORDS.map((c) => c.season));
+  const scenes = uniqueValues(SAMPLE_COORDS.map((c) => c.scene));
+  const categories = uniqueValues(SAMPLE_COORDS.flatMap((c) => c.items.map((i) => i.category)));
+  if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
+  if (!settings.setupDone) return <Redirect href="/setup" />;
+  const top = visible[0];
+  const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
+  const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
+  return (
+    <ScrollView style={shared.page}>
+      <View style={shared.inner}>
+        <Text style={shared.kicker}>K-POP LOOKBOOK</Text>
+        <Text style={shared.title}>推しの私服を、{"\n"}自分の身長で着る。</Text>
+        <Text style={shared.meta}>身長 {settings.heightCm}cm で表示中（設定タブで変更できます）</Text>
+        {!!loadError && <Text style={styles.error}>{loadError}</Text>}
+      </View>
+      {top && (
+        <Pressable onPress={() => router.push(`/coord/${top.id}`)}>
+          <PhotoBlock source={top.photoAssetKey ? COORD_IMAGES[top.photoAssetKey] : undefined} uri={top.photoUrl} label={`${idolName(top.idolId)} — ${top.title}`} height={360} />
+          <View style={[shared.inner, { paddingTop: 16, paddingBottom: 0 }]}>
+            <Text style={styles.rank}>No.1 / {top.total}点</Text>
+            <Text style={styles.topTitle}>{top.title}</Text>
+            <Text style={shared.meta}>{idolName(top.idolId)} ・ {top.season} ・ {top.scene} ・ {top.sourceKind}</Text>
+          </View>
+        </Pressable>
+      )}
+      <View style={shared.inner}>
+        <Text style={shared.section}>探す</Text>
+        <TextInput style={shared.input} placeholder="アイドル名・グループ・アイテム名・説明で検索"
+          value={filters.query} onChangeText={(query) => set({ query })} />
+        <Text style={styles.filterLabel}>アイドル</Text>
+        <View style={styles.chips}>
+          <Chip label="全員" on={filters.idolId === "all"} onPress={() => set({ idolId: "all" })} />
+          {idols.map((i) => <Chip key={i.id} label={i.name} on={filters.idolId === i.id} onPress={() => set({ idolId: i.id })} />)}
+        </View>
+        <Text style={styles.filterLabel}>季節</Text>
+        <View style={styles.chips}>
+          <Chip label="すべて" on={filters.season === "all"} onPress={() => set({ season: "all" })} />
+          {seasons.map((s) => <Chip key={s} label={s} on={filters.season === s} onPress={() => set({ season: s })} />)}
+        </View>
+        <Text style={styles.filterLabel}>シーン</Text>
+        <View style={styles.chips}>
+          <Chip label="すべて" on={filters.scene === "all"} onPress={() => set({ scene: "all" })} />
+          {scenes.map((s) => <Chip key={s} label={s} on={filters.scene === s} onPress={() => set({ scene: s })} />)}
+        </View>
+        <Text style={styles.filterLabel}>アイテム種別</Text>
+        <View style={styles.chips}>
+          <Chip label="すべて" on={filters.category === "all"} onPress={() => set({ category: "all" })} />
+          {categories.map((s) => <Chip key={s} label={s} on={filters.category === s} onPress={() => set({ category: s })} />)}
+        </View>
+        <Text style={styles.filterLabel}>並び替え</Text>
+        <View style={styles.chips}>
+          <Chip label="ランキング順" on={sort === "rank"} onPress={() => setSort("rank")} />
+          <Chip label="手持ちが多い順" on={sort === "owned"} onPress={() => setSort("owned")} />
+          <Chip label="あと買う分が安い順" on={sort === "remaining"} onPress={() => setSort("remaining")} />
+        </View>
+        {hasFilter && <Pressable onPress={() => setFilters(EMPTY_FILTERS)}><Text style={shared.link}>条件をすべて解除する</Text></Pressable>}
+        <Text style={shared.section}>ランキング（{coords.length}件）</Text>
+        {coords.map((c) => <CoordRow key={c.id} coord={c} />)}
+        {coords.length === 0 && <EmptyNote text="条件に合うコーデがありません。検索語や絞り込みを変えてみてください。" />}
+        {compareIds.length > 0 && (
+          <View style={styles.compareBar}>
+            <Text style={styles.compareText}>比較対象 {compareIds.length}/3件</Text>
+            <Pressable onPress={() => router.push("/compare")} style={styles.compareBtn}><Text style={styles.compareBtnText}>比較する</Text></Pressable>
+            <Pressable onPress={clearCompare}><Text style={shared.link}>解除</Text></Pressable>
+          </View>
+        )}
+        <Text style={[shared.meta, { marginTop: 32 }]}>保存・手持ち・比較の状態は端末内に保存されます。価格・在庫は変わることがあります。写真と商品は出典・色チェックを通したものだけ掲載します。</Text>
+      </View>
+    </ScrollView>
+  );
+}
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  error: { fontSize: 13, color: "#b00020", marginTop: 10 },
+  rank: { fontSize: 14, fontWeight: "800", fontStyle: "italic", color: INK },
+  topTitle: { fontSize: 26, fontWeight: "800", color: INK, marginTop: 6 },
+  filterLabel: { fontSize: 13, fontWeight: "800", color: MUTED, marginTop: 16, marginBottom: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap" },
+  compareBar: { flexDirection: "row", alignItems: "center", borderTopWidth: 2, borderColor: INK, paddingTop: 16, marginTop: 24 },
+  compareText: { fontSize: 14, fontWeight: "700", color: INK, flex: 1 },
+  compareBtn: { backgroundColor: LIME, paddingHorizontal: 16, paddingVertical: 10, marginRight: 14 },
+  compareBtnText: { fontSize: 14, fontWeight: "800", color: INK },
+});

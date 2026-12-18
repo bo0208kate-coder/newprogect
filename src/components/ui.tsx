@@ -50,3 +50,29 @@ const styles = StyleSheet.create({
   cellOn: { backgroundColor: LIME },
   cellText: { fontSize: 14, color: INK }, cellTextOn: { fontWeight: "800" },
 });
+
+export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[shared.chip, on && shared.chipOn]}>
+      <Text style={[shared.chipText, on && shared.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+export function EmptyNote({ text }: { text: string }) {
+  return <Text style={shared.empty}>{text}</Text>;
+}
+export const shared = StyleSheet.create({
+  page: { flex: 1, backgroundColor: PAPER },
+  inner: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 40 },
+  kicker: { fontSize: 12, letterSpacing: 3, fontWeight: "800", fontStyle: "italic", color: INK },
+  title: { fontSize: 34, fontWeight: "800", color: INK, marginTop: 10, lineHeight: 42 },
+  section: { fontSize: 20, fontWeight: "800", color: INK, marginTop: 32, marginBottom: 12 },
+  meta: { fontSize: 13, color: MUTED, marginTop: 6, lineHeight: 19 },
+  empty: { fontSize: 14, color: MUTED, marginTop: 16, lineHeight: 21 },
+  chip: { borderWidth: 1, borderColor: INK, paddingHorizontal: 14, paddingVertical: 9, marginRight: 8, marginBottom: 8 },
+  chipOn: { backgroundColor: INK },
+  chipText: { fontSize: 14, fontWeight: "700", color: INK },
+  chipTextOn: { color: LIME },
+  link: { fontSize: 14, fontWeight: "700", textDecorationLine: "underline", color: INK },
+  input: { borderBottomWidth: 1, borderColor: INK, paddingVertical: 14, fontSize: 16, marginBottom: 8, color: INK },
+});

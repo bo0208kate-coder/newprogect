@@ -1,0 +1,78 @@
+import React, { useState } from "react";
+import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Redirect } from "expo-router";
+import { useApp } from "../../src/lib/store";
+import { SAMPLE_COORDS } from "../../src/data/seed";
+import { EmptyNote, INK, LINE, LimeButton, shared } from "../../src/components/ui";
+import { fetchIdolPhoto } from "../../src/lib/photo";
+import type { Idol } from "../../src/lib/types";
+export default function Idols() {
+  const { ready, settings, idols, addIdol, updateIdol, removeIdol } = useApp();
+  const [name, setName] = useState(""); const [group, setGroup] = useState("");
+  const [memo, setMemo] = useState(""); const [photoUrl, setPhotoUrl] = useState("");
+  const [status, setStatus] = useState("");
+  const [editing, setEditing] = useState<Idol | null>(null);
+  if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
+  if (!settings.setupDone) return <Redirect href="/setup" />;
+  async function register() {
+    if (!name.trim()) { setStatus("名前を入力してください"); return; }
+    const base: Idol = editing ?? { id: `user-${Date.now()}`, name: name.trim(), groupName: group.trim(), memo: memo.trim(), photoUrl: photoUrl.trim() || undefined, photoStatus: photoUrl.trim() ? "found" : "loading", isSample: false };
+    const idol: Idol = { ...base, name: name.trim(), groupName: group.trim(), memo: memo.trim(), photoUrl: photoUrl.trim() || base.photoUrl };
+    if (editing) await updateIdol(idol); else await addIdol(idol);
+    setStatus("保存しました"); setEditing(null);
+    if (!idol.photoUrl) {
+      setStatus("写真を探しています…");
+      try {
+        const hit = await fetchIdolPhoto(idol.name, idol.groupName);
+        if (hit) { await updateIdol({ ...idol, photoUrl: hit.photoUrl, photoSourceUrl: hit.sourceUrl, photoSourceLabel: hit.label, photoStatus: "found" }); setStatus("写真を自動で追加しました"); }
+        else { await updateIdol({ ...idol, photoStatus: "not_found" }); setStatus("写真が見つかりませんでした。写真URLを手入力してください"); }
+      } catch { await updateIdol({ ...idol, photoStatus: "failed" }); setStatus("写真の取得に失敗しました。写真URLを手入力してください"); }
+    }
+    setName(""); setGroup(""); setMemo(""); setPhotoUrl("");
+  }
+  return (
+    <ScrollView style={shared.page}>
+      <View style={shared.inner}>
+        <Text style={shared.kicker}>IDOLS</Text>
+        <Text style={shared.title}>アイドル</Text>
+        <Text style={shared.section}>{editing ? "推しを編集" : "自分の推しを登録"}</Text>
+        <TextInput style={shared.input} placeholder="名前（例：ミンギュ）" value={name} onChangeText={setName} />
+        <TextInput style={shared.input} placeholder="グループ（例：SEVENTEEN）" value={group} onChangeText={setGroup} />
+        <TextInput style={shared.input} placeholder="メモ（任意）" value={memo} onChangeText={setMemo} />
+        <TextInput style={shared.input} placeholder="写真URL（任意。空欄なら自動で探します）" value={photoUrl} onChangeText={setPhotoUrl} autoCapitalize="none" />
+        {!!status && <Text style={shared.meta}>{status}</Text>}
+        <View style={{ height: 12 }} />
+        <LimeButton label={editing ? "編集を保存" : "登録する"} onPress={register} />
+        {editing && <Pressable onPress={() => { setEditing(null); setName(""); setGroup(""); setMemo(""); setPhotoUrl(""); }}><Text style={[shared.link, { marginTop: 14 }]}>編集をやめる</Text></Pressable>}
+        <Text style={shared.section}>登録済み</Text>
+        {idols.map((i) => (
+          <View key={i.id} style={styles.row}>
+            {i.photoUrl ? <Image source={{ uri: i.photoUrl }} style={styles.thumb} /> : null}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>{i.name}（{i.groupName}）{i.isSample ? " ・ サンプル" : ""}</Text>
+              <Text style={shared.meta}>
+                コーデ {SAMPLE_COORDS.filter((c) => c.idolId === i.id).length}件
+                {i.memo ? ` ・ ${i.memo}` : ""}{i.photoSourceLabel ? ` ・ 写真: ${i.photoSourceLabel}` : ""}
+              </Text>
+              {i.photoSourceUrl ? <Pressable onPress={() => Linking.openURL(i.photoSourceUrl!)}><Text style={shared.link}>写真の出典を開く</Text></Pressable> : null}
+            </View>
+            {!i.isSample && (
+              <>
+                <Pressable onPress={() => { setEditing(i); setName(i.name); setGroup(i.groupName); setMemo(i.memo ?? ""); setPhotoUrl(i.photoUrl ?? ""); }}><Text style={shared.link}>編集</Text></Pressable>
+                <Pressable onPress={() => removeIdol(i.id)}><Text style={[shared.link, { marginLeft: 12 }]}>削除</Text></Pressable>
+              </>
+            )}
+          </View>
+        ))}
+        {idols.length === 0 && <EmptyNote text="登録されたアイドルはいません。" />}
+        <Text style={[shared.meta, { marginTop: 32 }]}>登録内容は端末内に保存されます。</Text>
+      </View>
+    </ScrollView>
+  );
+}
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  row: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: LINE, paddingVertical: 16 },
+  thumb: { width: 44, height: 44, marginRight: 12 },
+  rowTitle: { fontSize: 16, fontWeight: "700", color: INK },
+});

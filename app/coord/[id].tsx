@@ -1,19 +1,27 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SAMPLE_COORDS } from "../../src/data/seed";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
-import { INK, LIME, LINE, MUTED, PhotoBlock } from "../../src/components/ui";
+import { ownedCount, remainingYen, totalYen } from "../../src/lib/coords";
+import { SAVED_CATEGORIES } from "../../src/lib/types";
+import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings, idols } = useApp();
+  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare } = useApp();
   const router = useRouter();
+  const [notice, setNotice] = useState("");
   const coord = SAMPLE_COORDS.find((c) => c.id === id);
-  if (!coord) return <View style={styles.inner}><Text>コーデが見つかりません</Text></View>;
+  if (!coord) return (
+    <View style={styles.inner}>
+      <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
+      <Text style={[shared.meta, { marginTop: 20 }]}>コーデが見つかりません。</Text>
+    </View>
+  );
   const idol = idols.find((i) => i.id === coord.idolId);
-  const total = coord.items.reduce((s, i) => s + i.priceYen, 0);
+  const inCompare = compareIds.includes(coord.id);
   const bar = (label: string, v: number, max: number) => (
     <View style={styles.barRow}>
       <Text style={styles.barLabel}>{label}</Text>
@@ -22,59 +30,99 @@ export default function CoordDetail() {
     </View>
   );
   return (
-    <ScrollView style={styles.page}>
+    <ScrollView style={shared.page}>
       <PhotoBlock source={coord.photoAssetKey ? COORD_IMAGES[coord.photoAssetKey] : undefined} uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
       <View style={styles.inner}>
-        <Pressable onPress={() => router.back()}><Text style={styles.link}>← ランキングへ戻る</Text></Pressable>
+        <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
         <Text style={styles.rank}>No.{coord.rankOrder} / {coord.total}点</Text>
         <Text style={styles.title}>{coord.title}</Text>
-        <Text style={styles.meta}>{idol?.name}（{idol?.groupName}） ・ {coord.season} ・ {coord.scene}</Text>
-        <Text style={styles.meta}>写真の種類：{coord.sourceKind}</Text>
+        <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {coord.season} ・ {coord.scene}</Text>
+        <Text style={shared.meta}>写真の種類：{coord.sourceKind}</Text>
         {coord.sourceUrl
-          ? <Pressable onPress={() => Linking.openURL(coord.sourceUrl!)}><Text style={styles.link}>写真の出典を開く</Text></Pressable>
-          : <Text style={styles.meta}>出典URLはカタログ移植時に掲載する。</Text>}
+          ? <Pressable onPress={() => Linking.openURL(coord.sourceUrl!)}><Text style={[shared.link, { marginTop: 8 }]}>写真の出典を外部サイトで開く ↗</Text></Pressable>
+          : <Text style={shared.meta}>出典URLは未掲載です。</Text>}
         {!!coord.note && <Text style={styles.note}>{coord.note}</Text>}
-        <Text style={styles.section}>採点内訳</Text>
+        <View style={styles.actions}>
+          <Pressable onPress={() => toggleSaved(coord.id)} style={[styles.act, isSaved(coord.id) && styles.actOn]}>
+            <Text style={[styles.actText, isSaved(coord.id) && styles.actTextOn]}>{isSaved(coord.id) ? "保存済み（解除）" : "コーデ帳に保存"}</Text>
+          </Pressable>
+          <Pressable onPress={async () => { const ok = await toggleCompare(coord.id); setNotice(ok ? "" : "比較は最大3件までです。どれかを外してください。"); }}
+            style={[styles.act, inCompare && styles.actOn]}>
+            <Text style={[styles.actText, inCompare && styles.actTextOn]}>{inCompare ? "比較中（外す）" : "比較に追加"}</Text>
+          </Pressable>
+          {compareIds.length > 0 && (
+            <Pressable onPress={() => router.push("/compare")} style={styles.act}><Text style={styles.actText}>比較を見る（{compareIds.length}）</Text></Pressable>
+          )}
+        </View>
+        {!!notice && <Text style={styles.notice}>{notice}</Text>}
+        {isSaved(coord.id) && (
+          <>
+            <Text style={styles.filterLabel}>分類</Text>
+            <View style={styles.chips}>
+              {SAVED_CATEGORIES.map((cat) => (
+                <Chip key={cat} label={cat} on={savedCategory(coord.id) === cat} onPress={() => setSavedCategory(coord.id, cat)} />
+              ))}
+            </View>
+          </>
+        )}
+        <Text style={shared.section}>採点内訳</Text>
         {bar("身長映え", coord.scoreFit, 40)}
         {bar("コスパ", coord.scoreCospa, 30)}
         {bar("着回し", coord.scoreMawashi, 30)}
-        <Text style={styles.section}>再現アイテム（{settings.heightCm}cm向け）</Text>
-        {coord.items.length === 0 && <Text style={styles.meta}>商品カタログは移植待ちや。写真と商品画像の色・明度チェックを通してから、実物画像・正式名・税込価格・直リンクを載せる。</Text>}
-        {coord.items.map((item) => (
-          <View key={item.id} style={styles.item}>
-            {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.itemName}>{item.name}{item.isArrange ? "（アレンジ提案）" : ""}</Text>
-              <Text style={styles.meta}>{item.store} ・ {item.color} ・ おすすめサイズ {recommendedSize(item.baseSize173, settings.heightCm)}</Text>
-              <Text style={styles.price}>¥{item.priceYen.toLocaleString()}（税込）</Text>
-              <Text style={styles.meta}>価格確認日：{item.priceCheckedOn}</Text>
-              <Pressable onPress={() => Linking.openURL(item.productUrl)}><Text style={styles.link}>商品ページを開く</Text></Pressable>
+        <Text style={shared.section}>再現アイテム（{settings.heightCm}cm向け）</Text>
+        <Text style={shared.meta}>手持ち {ownedCount(coord, itemStates)}/{coord.items.length}件 ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}（税込）</Text>
+        {coord.items.length === 0 && <Text style={shared.meta}>商品情報は未掲載です。写真と商品画像の色・明度チェックを通してから掲載します。</Text>}
+        {coord.items.map((item) => {
+          const state = itemStates[item.id];
+          return (
+            <View key={item.id} style={styles.item}>
+              {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.itemName}>{item.name}{item.isArrange ? "（アレンジ提案）" : ""}</Text>
+                <Text style={shared.meta}>{item.store} ・ {item.category} ・ {item.color} ・ おすすめサイズ {recommendedSize(item.baseSize173, settings.heightCm)}</Text>
+                <Text style={styles.price}>¥{item.priceYen.toLocaleString()}（税込）</Text>
+                <Text style={shared.meta}>価格確認日：{item.priceCheckedOn}</Text>
+                <View style={styles.chips}>
+                  <Chip label="持っている" on={state === "owned"} onPress={() => setItemState(item.id, state === "owned" ? null : "owned")} />
+                  <Chip label="欲しい" on={state === "want"} onPress={() => setItemState(item.id, state === "want" ? null : "want")} />
+                </View>
+                <Pressable onPress={() => Linking.openURL(item.productUrl)} style={styles.buyBtn}>
+                  <Text style={styles.buyText}>{item.store}の商品ページを外部サイトで開く ↗</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        ))}
-        {coord.items.length > 0 && <Text style={styles.total}>合計 ¥{total.toLocaleString()}（税込）</Text>}
-        <Text style={[styles.meta, { marginVertical: 32 }]}>価格・在庫は変わることがある。</Text>
+          );
+        })}
+        {coord.items.length > 0 && <Text style={styles.total}>合計 ¥{totalYen(coord).toLocaleString()}（税込）</Text>}
+        <Text style={[shared.meta, { marginVertical: 32 }]}>価格・在庫は変わることがあります。保存・手持ち・比較の状態は端末内に保存されます。</Text>
       </View>
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#fff" }, inner: { padding: 24 },
-  rank: { fontSize: 14, fontWeight: "800", fontStyle: "italic", marginTop: 16 },
+  inner: { padding: 24, paddingBottom: 40 },
+  rank: { fontSize: 14, fontWeight: "800", fontStyle: "italic", marginTop: 16, color: INK },
   title: { fontSize: 28, fontWeight: "800", color: INK, marginTop: 6, lineHeight: 36 },
-  meta: { fontSize: 13, color: MUTED, marginTop: 6, lineHeight: 19 },
   note: { fontSize: 15, color: INK, marginTop: 14, lineHeight: 23 },
-  section: { fontSize: 20, fontWeight: "800", color: INK, marginTop: 32, marginBottom: 12 },
-  link: { fontSize: 14, fontWeight: "700", textDecorationLine: "underline", color: INK, marginTop: 8 },
+  actions: { flexDirection: "row", flexWrap: "wrap", marginTop: 20 },
+  act: { borderWidth: 1, borderColor: INK, paddingHorizontal: 14, paddingVertical: 10, marginRight: 8, marginBottom: 8 },
+  actOn: { backgroundColor: INK },
+  actText: { fontSize: 13, fontWeight: "700", color: INK },
+  actTextOn: { color: LIME },
+  notice: { fontSize: 13, color: "#b00020", marginTop: 4 },
+  filterLabel: { fontSize: 13, fontWeight: "800", color: MUTED, marginTop: 12, marginBottom: 8 },
+  chips: { flexDirection: "row", flexWrap: "wrap", marginTop: 10 },
   barRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },
-  barLabel: { width: 76, fontSize: 14, fontWeight: "700" },
+  barLabel: { width: 76, fontSize: 14, fontWeight: "700", color: INK },
   barTrack: { flex: 1, height: 10, backgroundColor: LINE },
   barFill: { height: 10, backgroundColor: LIME },
-  barNum: { width: 56, textAlign: "right", fontWeight: "800", fontStyle: "italic" },
+  barNum: { width: 56, textAlign: "right", fontWeight: "800", fontStyle: "italic", color: INK },
   item: { flexDirection: "row", borderTopWidth: 1, borderColor: LINE, paddingVertical: 16 },
   itemImg: { width: 88, height: 110, marginRight: 16 },
   itemPlaceholder: { backgroundColor: INK },
   itemName: { fontSize: 16, fontWeight: "700", color: INK },
-  price: { fontSize: 18, fontWeight: "800", fontStyle: "italic", marginTop: 6 },
-  total: { fontSize: 20, fontWeight: "800", marginTop: 16 },
+  price: { fontSize: 18, fontWeight: "800", fontStyle: "italic", marginTop: 6, color: INK },
+  buyBtn: { backgroundColor: INK, paddingVertical: 12, alignItems: "center", marginTop: 12 },
+  buyText: { color: LIME, fontSize: 13, fontWeight: "800" },
+  total: { fontSize: 20, fontWeight: "800", marginTop: 16, color: INK },
 });

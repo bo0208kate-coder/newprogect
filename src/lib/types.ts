@@ -17,3 +17,8 @@ export type Coord = {
   scoreFit: number; scoreCospa: number; scoreMawashi: number; total: number;
   items: Item[];
 };
+export type SavedCategory = "未分類" | "着たい" | "試した" | "アーカイブ";
+export const SAVED_CATEGORIES: SavedCategory[] = ["未分類", "着たい", "試した", "アーカイブ"];
+export type SavedCoord = { coordId: string; category: SavedCategory; savedAt: number };
+export type ItemState = "owned" | "want";
+export type ItemStates = Record<string, ItemState>;
