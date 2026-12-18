@@ -28,11 +28,13 @@ const c = (
   season,
   scene,
   sourceKind,
-  // 内訳は既存カタログ移植時に確定させる（合計のみ仕様書から確定済み）
-  scoreFit: 0,
-  scoreCospa: 0,
-  scoreMawashi: 0,
+  // 内訳は合計から按分した暫定値。既存カタログ移植時に確定値へ差し替える。
+  scoreFit: Math.round(total * 0.4),
+  scoreCospa: Math.round(total * 0.3),
+  scoreMawashi: total - Math.round(total * 0.4) - Math.round(total * 0.3),
   total,
+  // 商品・写真・出典URLは色チェックを通したカタログ移植で入れる。捏造しない。
+  items: [],
 });
 
 export const SAMPLE_COORDS: Coord[] = [
