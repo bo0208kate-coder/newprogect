@@ -24,10 +24,11 @@ export type ItemState = "owned" | "want";
 export type ItemStates = Record<string, ItemState>;
 
 export const SEASONS: Coord["season"][] = ["冬", "春秋", "夏"];
-export const SCENES = ["通学", "デート", "友達と遊び", "ライブ", "きれいめ"];
+export const SCENES = ["通学", "学校帰り", "デート", "友達と遊び", "ライブ", "推し活イベント", "カフェ", "写真撮影", "バイト", "旅行", "運動", "雨の日", "きれいめ", "フォーマル", "部屋着"];
+export const FALLBACK_SCENE = "未分類";
 export const ITEM_CATEGORIES = ["トップス", "ボトムス", "アウター", "シューズ", "小物"];
 export type Bookmark = {
   id: string; url: string; title: string; memo: string;
-  member: string; season: string; kind: string; createdAt: number;
+  member: string; season: string; kind: string; scene?: string; createdAt: number;
 };
 export type WearLog = { id: string; coordId: string; date: string; memo: string; createdAt: number };

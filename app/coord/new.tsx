@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
-import { ITEM_CATEGORIES, SCENES, SEASONS, type Coord, type Item } from "../../src/lib/types";
+import { ITEM_CATEGORIES, SEASONS, type Coord, type Item } from "../../src/lib/types";
 import { Chip, INK, LIME, MUTED, shared } from "../../src/components/ui";
 
 type ItemDraft = { id: string; name: string; price: string; url: string; category: string; store: string };
@@ -10,13 +10,16 @@ const blankItem = (): ItemDraft => ({ id: `item-${Date.now()}-${Math.random().to
 
 export default function CoordForm() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { idols, userCoords, addCoord, updateCoord, removeCoord } = useApp();
+  const { idols, userCoords, addCoord, updateCoord, removeCoord, scenes: sceneOptions, addScene } = useApp();
   const router = useRouter();
   const existing = id ? userCoords.find((c) => c.id === id) : undefined;
   const [idolId, setIdolId] = useState(existing?.idolId ?? idols[0]?.id ?? "");
   const [title, setTitle] = useState(existing?.title ?? "");
   const [season, setSeason] = useState<Coord["season"]>(existing?.season ?? "春秋");
-  const [scene, setScene] = useState(existing?.scene ?? SCENES[0]);
+  const [scene, setScene] = useState(existing?.scene ?? sceneOptions[0]);
+  const [newScene, setNewScene] = useState("");
+  const [sceneNotice, setSceneNotice] = useState("");
+  const sceneChoices = sceneOptions.includes(scene) ? sceneOptions : [scene, ...sceneOptions];
   const [note, setNote] = useState(existing?.note ?? "");
   const [photoUrl, setPhotoUrl] = useState(existing?.photoUrl ?? "");
   const [items, setItems] = useState<ItemDraft[]>(
@@ -70,8 +73,15 @@ export default function CoordForm() {
         </View>
         <Text style={styles.label}>シーン</Text>
         <View style={styles.chips}>
-          {SCENES.map((s) => <Chip key={s} label={s} on={scene === s} onPress={() => setScene(s)} />)}
+          {sceneChoices.map((s) => <Chip key={s} label={s} on={scene === s} onPress={() => setScene(s)} />)}
         </View>
+        <TextInput style={shared.input} placeholder="新しいシーンを追加（例：聖地巡礼）" value={newScene} onChangeText={setNewScene} maxLength={20} />
+        {!!sceneNotice && <Text style={styles.error}>{sceneNotice}</Text>}
+        <Pressable onPress={async () => {
+          const err = await addScene(newScene);
+          if (err) { setSceneNotice(err); return; }
+          setScene(newScene.trim()); setNewScene(""); setSceneNotice("");
+        }}><Text style={shared.link}>＋ シーンを追加して選ぶ</Text></Pressable>
         <Text style={styles.label}>説明（任意）</Text>
         <TextInput style={shared.input} placeholder="コーデのポイントなど" value={note} onChangeText={setNote} multiline />
         <Text style={styles.label}>写真URL（任意）</Text>

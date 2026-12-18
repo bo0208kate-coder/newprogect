@@ -23,6 +23,7 @@ const K_COMPARE = "kpopcoord.compare.v1";
 const K_USER_COORDS = "kpopcoord.userCoords.v1";
 const K_BOOKMARKS = "kpopcoord.bookmarks.v1";
 const K_WEAR_LOGS = "kpopcoord.wearLogs.v1";
+const K_CUSTOM_SCENES = "kpopcoord.customScenes.v1";
 export const storage = {
   async loadSettings(): Promise<UserSettings | null> {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
@@ -64,4 +65,9 @@ export const storage = {
     return raw ? (JSON.parse(raw) as WearLog[]) : [];
   },
   async saveWearLogs(list: WearLog[]) { await AsyncStorage.setItem(K_WEAR_LOGS, JSON.stringify(list)); },
+  async loadCustomScenes(): Promise<string[]> {
+    const raw = await AsyncStorage.getItem(K_CUSTOM_SCENES);
+    return raw ? (JSON.parse(raw) as string[]).filter((s) => typeof s === "string" && s.trim()) : [];
+  },
+  async saveCustomScenes(list: string[]) { await AsyncStorage.setItem(K_CUSTOM_SCENES, JSON.stringify(list)); },
 };

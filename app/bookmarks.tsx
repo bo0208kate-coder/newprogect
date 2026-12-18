@@ -6,7 +6,7 @@ import { ITEM_CATEGORIES, SEASONS } from "../src/lib/types";
 import { Chip, EmptyNote, INK, LIME, LINE, MUTED, shared } from "../src/components/ui";
 
 export default function Bookmarks() {
-  const { bookmarks, idols, addBookmark, removeBookmark } = useApp();
+  const { bookmarks, idols, addBookmark, removeBookmark, scenes: sceneOptions } = useApp();
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -14,10 +14,12 @@ export default function Bookmarks() {
   const [member, setMember] = useState("");
   const [season, setSeason] = useState("");
   const [kind, setKind] = useState("");
+  const [scene, setScene] = useState("");
   const [query, setQuery] = useState("");
   const [fMember, setFMember] = useState("all");
   const [fSeason, setFSeason] = useState("all");
   const [fKind, setFKind] = useState("all");
+  const [fScene, setFScene] = useState("all");
   const [notice, setNotice] = useState("");
 
   const members = useMemo(() => [...new Set([...idols.map((i) => i.name), ...bookmarks.map((b) => b.member).filter(Boolean)])], [idols, bookmarks]);
@@ -25,10 +27,11 @@ export default function Bookmarks() {
     if (fMember !== "all" && b.member !== fMember) return false;
     if (fSeason !== "all" && b.season !== fSeason) return false;
     if (fKind !== "all" && b.kind !== fKind) return false;
+    if (fScene !== "all" && (b.scene ?? "") !== fScene) return false;
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return [b.title, b.memo, b.member, b.season, b.kind, b.url].join(" ").toLowerCase().includes(q);
-  }), [bookmarks, fMember, fSeason, fKind, query]);
+    return [b.title, b.memo, b.member, b.season, b.kind, b.scene ?? "", b.url].join(" ").toLowerCase().includes(q);
+  }), [bookmarks, fMember, fSeason, fKind, fScene, query]);
 
   const add = async () => {
     const u = url.trim();
@@ -36,7 +39,7 @@ export default function Bookmarks() {
     if (bookmarks.some((b) => b.url === u)) { setNotice("そのURLはすでに保存されています（重複）。"); return; }
     await addBookmark({
       id: `bm-${Date.now()}`, url: u, title: title.trim() || u, memo: memo.trim(),
-      member, season, kind, createdAt: Date.now(),
+      member, season, kind, scene, createdAt: Date.now(),
     });
     setUrl(""); setTitle(""); setMemo(""); setNotice("保存しました。");
   };
@@ -47,7 +50,7 @@ export default function Bookmarks() {
         <Pressable onPress={() => router.back()}><Text style={shared.link}>← 戻る</Text></Pressable>
         <Text style={[shared.kicker, { marginTop: 20 }]}>BOOKMARKS</Text>
         <Text style={shared.title}>ブックマーク</Text>
-        <Text style={shared.meta}>XやInstagramなどの投稿URLを保存して、メンバー・季節・種別で整理できます。端末内に保存されます。</Text>
+        <Text style={shared.meta}>XやInstagramなどの投稿URLを保存して、メンバー・季節・種別・シーンで整理できます。端末内に保存されます。</Text>
 
         <Text style={shared.section}>投稿を保存</Text>
         <TextInput style={shared.input} placeholder="投稿URL（https://…）" value={url} onChangeText={setUrl} autoCapitalize="none" />
@@ -68,6 +71,11 @@ export default function Bookmarks() {
           <Chip label="指定なし" on={kind === ""} onPress={() => setKind("")} />
           {ITEM_CATEGORIES.map((c) => <Chip key={c} label={c} on={kind === c} onPress={() => setKind(c)} />)}
         </View>
+        <Text style={styles.label}>シーン</Text>
+        <View style={styles.chips}>
+          <Chip label="指定なし" on={scene === ""} onPress={() => setScene("")} />
+          {sceneOptions.map((s) => <Chip key={s} label={s} on={scene === s} onPress={() => setScene(s)} />)}
+        </View>
         {!!notice && <Text style={styles.notice}>{notice}</Text>}
         <Pressable onPress={add} style={styles.addBtn}><Text style={styles.addText}>ブックマークに保存</Text></Pressable>
 
@@ -83,10 +91,14 @@ export default function Bookmarks() {
           <Chip label="種別：すべて" on={fKind === "all"} onPress={() => setFKind("all")} />
           {ITEM_CATEGORIES.map((c) => <Chip key={c} label={c} on={fKind === c} onPress={() => setFKind(c)} />)}
         </View>
+        <View style={styles.chips}>
+          <Chip label="シーン：すべて" on={fScene === "all"} onPress={() => setFScene("all")} />
+          {sceneOptions.map((s) => <Chip key={s} label={s} on={fScene === s} onPress={() => setFScene(s)} />)}
+        </View>
         {rows.map((b) => (
           <View key={b.id} style={styles.row}>
             <Text style={styles.rowTitle}>{b.title}</Text>
-            <Text style={shared.meta}>{[b.member, b.season, b.kind].filter(Boolean).join(" ・ ") || "ジャンル未指定"}</Text>
+            <Text style={shared.meta}>{[b.member, b.season, b.kind, b.scene ?? ""].filter(Boolean).join(" ・ ") || "ジャンル未指定"}</Text>
             {!!b.memo && <Text style={styles.memo}>{b.memo}</Text>}
             <View style={styles.actions}>
               <Pressable onPress={() => Linking.openURL(b.url)} style={styles.openBtn}><Text style={styles.openText}>投稿を外部サイトで開く ↗</Text></Pressable>

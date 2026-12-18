@@ -7,7 +7,7 @@ import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../
 import { CoordRow } from "../../src/components/coord-row";
 import { BUDGET_OPTIONS, EMPTY_FILTERS, filterCoords, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 export default function Explore() {
-  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords } = useApp();
+  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions } = useApp();
   const router = useRouter();
   const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortMode>("rank");
@@ -16,7 +16,7 @@ export default function Explore() {
   const visible = useMemo(() => allCoords.filter((c) => !archived.has(c.id)), [allCoords, archived]);
   const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates), sort, itemStates), [visible, idols, filters, sort, itemStates]);
   const seasons = uniqueValues(allCoords.map((c) => c.season));
-  const scenes = uniqueValues(allCoords.map((c) => c.scene));
+  const scenes = uniqueValues([...sceneOptions, ...allCoords.map((c) => c.scene)]);
   const categories = uniqueValues(allCoords.flatMap((c) => c.items.map((i) => i.category)));
   const today = useMemo(() => todayPick(visible, itemStates), [visible, itemStates]);
   const recommended = useMemo(() => {

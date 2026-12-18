@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { Bookmark, Coord, Idol, ItemState, ItemStates, SavedCategory, SavedCoord, UserSettings, WearLog } from "./types";
+import { FALLBACK_SCENE, SCENES, type Bookmark, type Coord, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UserSettings, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
 type Ctx = {
   ready: boolean; loadError: string; settings: UserSettings; idols: Idol[];
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
   coords: Coord[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
+  scenes: string[]; customScenes: string[];
+  addScene: (name: string) => Promise<string>;
+  removeScene: (name: string) => Promise<void>;
   addCoord: (c: Coord) => Promise<void>;
   updateCoord: (c: Coord) => Promise<void>;
   removeCoord: (id: string) => Promise<void>;
@@ -37,16 +40,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userCoords, setUserCoords] = useState<Coord[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [wearLogs, setWearLogs] = useState<WearLog[]>([]);
+  const [customScenes, setCustomScenes] = useState<string[]>([]);
   useEffect(() => { (async () => {
     try {
-      const [s, ids, sv, st, cp, uc, bm, wl] = await Promise.all([
+      const [s, ids, sv, st, cp, uc, bm, wl, cs] = await Promise.all([
         storage.loadSettings(), storage.loadIdols(), storage.loadSaved(),
         storage.loadItemStates(), storage.loadCompare(),
         storage.loadUserCoords(), storage.loadBookmarks(), storage.loadWearLogs(),
+        storage.loadCustomScenes(),
       ]);
       if (s) setSettings(s);
       setUserIdols(ids); setSaved(sv); setItemStates(st); setCompareIds(cp);
       setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
+      setCustomScenes(cs.filter((x) => !SCENES.includes(x)));
     } catch {
       setLoadError("保存データを読み込めませんでした。初期設定から開きます。");
     }
@@ -58,6 +64,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, loadError, settings, idols: [...SAMPLE_IDOLS, ...userIdols],
     saved, itemStates, compareIds,
     coords: [...SAMPLE_COORDS, ...userCoords], userCoords, bookmarks, wearLogs,
+    customScenes,
+    scenes: [...SCENES, ...customScenes.filter((x) => !SCENES.includes(x))],
+    addScene: async (name) => {
+      const n = name.trim();
+      if (!n) return "シーン名を入力してください。";
+      if (n.length > 20) return "シーン名は20文字以内にしてください。";
+      if (SCENES.includes(n) || customScenes.includes(n)) return "そのシーンはすでにあります。";
+      const next = [...customScenes, n]; setCustomScenes(next); await storage.saveCustomScenes(next);
+      return "";
+    },
+    removeScene: async (name) => {
+      const next = customScenes.filter((x) => x !== name);
+      setCustomScenes(next); await storage.saveCustomScenes(next);
+      if (userCoords.some((c) => c.scene === name)) {
+        const uc = userCoords.map((c) => (c.scene === name ? { ...c, scene: FALLBACK_SCENE } : c));
+        setUserCoords(uc); await storage.saveUserCoords(uc);
+      }
+      if (bookmarks.some((b) => b.scene === name)) {
+        const bm = bookmarks.map((b) => (b.scene === name ? { ...b, scene: "" } : b));
+        setBookmarks(bm); await storage.saveBookmarks(bm);
+      }
+    },
     addCoord: async (c) => { const next = [...userCoords, c]; setUserCoords(next); await storage.saveUserCoords(next); },
     updateCoord: async (c) => { const next = userCoords.map((x) => (x.id === c.id ? c : x)); setUserCoords(next); await storage.saveUserCoords(next); },
     removeCoord: async (id) => {
