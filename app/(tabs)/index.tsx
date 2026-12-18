@@ -5,17 +5,17 @@ import { useApp } from "../../src/lib/store";
 import { COORD_IMAGES } from "../../src/data/assets";
 import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 import { CoordRow } from "../../src/components/coord-row";
-import { BUDGET_OPTIONS, EMPTY_FILTERS, coordTargetGender, filterCoords, genderMatch, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
+import { BUDGET_OPTIONS, EMPTY_FILTERS, SORT_OPTIONS, coordTargetGender, filterByGender, filterCoords, genderMatch, idolGenderAllowed, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 import { TARGET_GENDER_OPTIONS, genderLabel, targetGenderLabel } from "../../src/lib/types";
 export default function Explore() {
-  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions } = useApp();
+  const { ready, loadError, settings, idols, saved, itemStates, compareIds, clearCompare, coords: allCoords, scenes: sceneOptions, coordMetas, recentIds, searchHistory, addSearchHistory, clearSearchHistory } = useApp();
   const router = useRouter();
   const [filters, setFilters] = useState<CoordFilters>(EMPTY_FILTERS);
   const [sort, setSort] = useState<SortMode>("rank");
   const set = (patch: Partial<CoordFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const archived = useMemo(() => new Set(saved.filter((s) => s.category === "アーカイブ").map((s) => s.coordId)), [saved]);
-  const visible = useMemo(() => allCoords.filter((c) => !archived.has(c.id)), [allCoords, archived]);
-  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates), sort, itemStates, settings.gender, idols), [visible, idols, filters, sort, itemStates, settings.gender]);
+  const visible = useMemo(() => filterByGender(allCoords.filter((c) => !archived.has(c.id)), settings.gender, idols), [allCoords, archived, settings.gender, idols]);
+  const coords = useMemo(() => sortCoords(filterCoords(visible, idols, filters, itemStates, coordMetas), sort, itemStates, settings.gender, idols), [visible, idols, filters, sort, itemStates, settings.gender, coordMetas]);
   const seasons = uniqueValues(allCoords.map((c) => c.season));
   const scenes = uniqueValues([...sceneOptions, ...allCoords.map((c) => c.scene)]);
   const categories = uniqueValues(allCoords.flatMap((c) => c.items.map((i) => i.category)));
@@ -32,8 +32,7 @@ export default function Explore() {
   if (!settings.setupDone) return <Redirect href="/setup" />;
   const prioritized = sortCoords(visible, "rank", itemStates, settings.gender, idols);
   const top = prioritized[0];
-  const orderedIdols = [...idols].sort((a, b) =>
-    (settings.gender && settings.gender !== "none" ? (b.gender === settings.gender ? 1 : 0) - (a.gender === settings.gender ? 1 : 0) : 0));
+  const orderedIdols = idols.filter((i) => idolGenderAllowed(i, settings.gender));
   const femaleSampleCount = visible.filter((c) => coordTargetGender(c, idols) === "female").length;
   const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
   const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
@@ -44,7 +43,14 @@ export default function Explore() {
         <Text style={shared.title}>推しの私服を、{"\n"}自分の身長で着る。</Text>
         <Text style={shared.meta}>性別 {genderLabel(settings.gender)} ・ 身長 {settings.heightCm}cm で表示中（設定タブで変更できます）</Text>
         {settings.gender === "female" && (
-          <Text style={shared.meta}>女性向けサンプルはまだ{femaleSampleCount}件で、ジウのユニセックスコーデを優先表示しています。「＋ 自分のコーデを追加」から女性向けコーデを増やせます。</Text>
+          <Text style={shared.meta}>女性設定のため、女性向け＋ユニセックスのコーデだけ表示しています（男性向けは表示しません）。女性向けは現在{femaleSampleCount}件です。アイドルタブで女性アイドルを選ぶとおすすめコーデが自動追加されます。</Text>
+        )}
+        {settings.gender === "male" && (
+          <Text style={shared.meta}>男性設定のため、男性向け＋ユニセックスのコーデだけ表示しています（女性向けは表示しません）。</Text>
+        )}
+        {visible.length === 0 && (
+          <EmptyNote text="表示できるコーデがまだありません。アイドルを選ぶとおすすめコーデが自動追加されます。"
+            actionLabel="アイドルを選んでコーデを自動追加" onAction={() => router.push("/(tabs)/idols")} />
         )}
         {!!loadError && <Text style={styles.error}>{loadError}</Text>}
         {today && (
@@ -70,8 +76,18 @@ export default function Explore() {
       )}
       <View style={shared.inner}>
         <Text style={shared.section}>探す</Text>
-        <TextInput style={shared.input} placeholder="アイドル名・グループ・アイテム名・説明で検索"
-          value={filters.query} onChangeText={(query) => set({ query })} />
+        <TextInput style={shared.input} placeholder="アイドル名・グループ・アイテム名・メモ・タグで検索" accessibilityLabel="コーデ検索"
+          value={filters.query} onChangeText={(query) => set({ query })}
+          onSubmitEditing={() => addSearchHistory(filters.query)} returnKeyType="search" />
+        {searchHistory.length > 0 && !filters.query && (
+          <View>
+            <Text style={styles.filterLabel}>検索履歴</Text>
+            <View style={styles.chips}>
+              {searchHistory.map((h) => <Chip key={h} label={h} onPress={() => set({ query: h })} />)}
+              <Chip label="履歴を消す" onPress={clearSearchHistory} />
+            </View>
+          </View>
+        )}
         <Text style={styles.filterLabel}>アイドル</Text>
         <View style={styles.chips}>
           <Chip label="全員" on={filters.idolId === "all"} onPress={() => set({ idolId: "all" })} />
@@ -79,8 +95,11 @@ export default function Explore() {
         </View>
         <Text style={styles.filterLabel}>対象</Text>
         <View style={styles.chips}>
-          <Chip label="すべて" on={filters.targetGender === "all"} onPress={() => set({ targetGender: "all" })} />
-          {TARGET_GENDER_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={filters.targetGender === o.value} onPress={() => set({ targetGender: o.value })} />)}
+          <Chip label={settings.gender === "female" ? "女性向け＋ユニセックス" : settings.gender === "male" ? "男性向け＋ユニセックス" : "すべて"}
+            on={filters.targetGender === "all"} onPress={() => set({ targetGender: "all" })} />
+          {TARGET_GENDER_OPTIONS
+            .filter((o) => !settings.gender || settings.gender === "none" || o.value === settings.gender || o.value === "unisex")
+            .map((o) => <Chip key={o.value} label={o.label} on={filters.targetGender === o.value} onPress={() => set({ targetGender: o.value })} />)}
         </View>
         <Text style={styles.filterLabel}>季節</Text>
         <View style={styles.chips}>
@@ -103,19 +122,25 @@ export default function Explore() {
         </View>
         <Text style={styles.filterLabel}>並び替え</Text>
         <View style={styles.chips}>
-          <Chip label="ランキング順" on={sort === "rank"} onPress={() => setSort("rank")} />
-          <Chip label="手持ちが多い順" on={sort === "owned"} onPress={() => setSort("owned")} />
-          <Chip label="あと買う分が安い順" on={sort === "remaining"} onPress={() => setSort("remaining")} />
+          {SORT_OPTIONS.map((o) => <Chip key={o.value} label={o.label} on={sort === o.value} onPress={() => setSort(o.value)} />)}
         </View>
         {hasFilter && <Pressable onPress={() => setFilters(EMPTY_FILTERS)}><Text style={shared.link}>条件をすべて解除する</Text></Pressable>}
         <Text style={shared.section}>ランキング（{coords.length}件）</Text>
         {coords.map((c) => <CoordRow key={c.id} coord={c} />)}
-        {coords.length === 0 && <EmptyNote text="条件に合うコーデがありません。検索語や絞り込みを変えてみてください。" />}
+        {coords.length === 0 && <EmptyNote text="条件に合うコーデがありません。検索語や絞り込みを変えるか、自分のコーデを追加してみてください。"
+          actionLabel="条件をすべて解除する" onAction={() => setFilters(EMPTY_FILTERS)} />}
         {recommended.length > 0 && (
           <View>
             <Text style={shared.section}>おすすめ候補</Text>
             <Text style={shared.meta}>{idolName(filters.idolId)}と似た季節・シーンや、採点の高い他のアイドルのコーデです。</Text>
             {recommended.map((c) => <CoordRow key={"rec-" + c.id} coord={c} />)}
+          </View>
+        )}
+        {recentIds.length > 0 && (
+          <View>
+            <Text style={shared.section}>最近見たコーデ</Text>
+            {recentIds.map((rid) => visible.find((c) => c.id === rid)).filter(Boolean).slice(0, 5)
+              .map((c) => <CoordRow key={"recent-" + c!.id} coord={c!} />)}
           </View>
         )}
         {compareIds.length > 0 && (

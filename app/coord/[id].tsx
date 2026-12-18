@@ -1,18 +1,21 @@
-import React, { useState } from "react";
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
-import { coordTargetGender, ownedCount, remainingYen, totalYen } from "../../src/lib/coords";
+import { coordTargetGender, ownedCount, priceStaleLabel, remainingYen, totalYen } from "../../src/lib/coords";
 import { SAVED_CATEGORIES, genderLabel, targetGenderLabel } from "../../src/lib/types";
 import { Chip, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 export default function CoordDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, wearLogs, addWearLog, removeWearLog } = useApp();
+  const { settings, idols, itemStates, setItemState, isSaved, savedCategory, toggleSaved, setSavedCategory, compareIds, toggleCompare, coords: allCoords, wearLogs, addWearLog, removeWearLog, coordMetas, setCoordMeta, recordView } = useApp();
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const [wearMemo, setWearMemo] = useState("");
+  const [metaMemo, setMetaMemo] = useState<string | null>(null);
+  const [metaTags, setMetaTags] = useState<string | null>(null);
+  useEffect(() => { if (id) recordView(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const coord = allCoords.find((c) => c.id === id);
   const myWearLogs = wearLogs.filter((w) => w.coordId === id);
   if (!coord) return (
@@ -38,6 +41,7 @@ export default function CoordDetail() {
         <Text style={styles.rank}>{coord.isAuto ? "おすすめコーデ（アレンジ提案）" : coord.isUser ? "MY COORD（自分で登録）" : `No.${coord.rankOrder} / ${coord.total}点`}</Text>
         <Text style={styles.title}>{coord.title}</Text>
         <Text style={shared.meta}>{idol?.name}（{idol?.groupName}） ・ {targetGenderLabel(coordTargetGender(coord, idols))} ・ {coord.season} ・ {coord.scene}</Text>
+        {!!idol && <Pressable onPress={() => router.push(`/idol/${idol.id}`)} accessibilityRole="button" accessibilityLabel={`${idol.name}の詳細を開く`}><Text style={[shared.link, { marginTop: 8 }]}>{idol.name}のコーデをもっと見る</Text></Pressable>}
         <Text style={shared.meta}>{coord.isAuto ? `種類：${coord.sourceKind}（本人の私服写真ではありません）` : `写真の種類：${coord.sourceKind}`}</Text>
         {coord.isUser && (
           <Pressable onPress={() => router.push(`/coord/new?id=${coord.id}`)}><Text style={[shared.link, { marginTop: 8 }]}>このコーデを編集・削除する</Text></Pressable>
@@ -57,6 +61,18 @@ export default function CoordDetail() {
           {compareIds.length > 0 && (
             <Pressable onPress={() => router.push("/compare")} style={styles.act}><Text style={styles.actText}>比較を見る（{compareIds.length}）</Text></Pressable>
           )}
+          <Pressable accessibilityRole="button" accessibilityLabel="このコーデを共有" style={styles.act}
+            onPress={async () => {
+              const lines = [
+                `${coord.title}（${idol?.name ?? ""}）`,
+                `${coord.season} ・ ${coord.scene} ・ 合計 ¥${totalYen(coord).toLocaleString()}（税込）`,
+                ...coord.items.map((i) => `・${i.name} ¥${i.priceYen.toLocaleString()}${i.productUrl ? `\n  ${i.productUrl}` : ""}`),
+              ];
+              try { await Share.share({ message: lines.join("\n") }); }
+              catch { setNotice("共有を開けませんでした。"); }
+            }}>
+            <Text style={styles.actText}>共有する</Text>
+          </Pressable>
         </View>
         {!!notice && <Text style={styles.notice}>{notice}</Text>}
         {isSaved(coord.id) && (
@@ -91,12 +107,13 @@ export default function CoordDetail() {
                 <Text style={shared.meta}>{[item.store, item.category, item.color].filter(Boolean).join(" ・ ")}{coord.isUser ? "" : ` ・ ${targetGenderLabel(item.targetGender)} ・ おすすめサイズ ${recommendedSize(item.baseSize173, settings.heightCm, settings.gender)}`}</Text>
                 <Text style={styles.price}>¥{item.priceYen.toLocaleString()}（税込）</Text>
                 {!!item.priceCheckedOn && <Text style={shared.meta}>価格確認日：{item.priceCheckedOn}</Text>}
+                {!!priceStaleLabel(item.priceCheckedOn) && <Text style={styles.stale}>{priceStaleLabel(item.priceCheckedOn)}</Text>}
                 <View style={styles.chips}>
                   <Chip label="持っている" on={state === "owned"} onPress={() => setItemState(item.id, state === "owned" ? null : "owned")} />
                   <Chip label="欲しい" on={state === "want"} onPress={() => setItemState(item.id, state === "want" ? null : "want")} />
                 </View>
                 {!!item.productUrl && (
-                  <Pressable onPress={() => Linking.openURL(item.productUrl)} style={styles.buyBtn}>
+                  <Pressable onPress={() => Linking.openURL(item.productUrl).catch(() => setNotice("商品ページを開けませんでした。リンク先が変わっている可能性があります。"))} accessibilityRole="link" accessibilityLabel={`${item.name}の商品ページを外部サイトで開く`} style={styles.buyBtn}>
                     <Text style={styles.buyText}>{item.store ? `${item.store}の` : ""}商品ページを外部サイトで開く ↗</Text>
                   </Pressable>
                 )}
@@ -105,6 +122,22 @@ export default function CoordDetail() {
           );
         })}
         {coord.items.length > 0 && <Text style={styles.total}>合計 ¥{totalYen(coord).toLocaleString()}（税込）</Text>}
+        <Text style={shared.section}>メモ・タグ</Text>
+        <Text style={shared.meta}>自分のメモとタグです。検索でも使えます。端末内に保存されます。</Text>
+        <TextInput style={shared.input} placeholder="メモ（例：来週のライブで着たい）" accessibilityLabel="コーデのメモ"
+          value={metaMemo ?? coordMetas[coord.id]?.memo ?? ""} onChangeText={setMetaMemo} />
+        <TextInput style={shared.input} placeholder="タグ（カンマ区切り。例：推し活, 黒コーデ）" accessibilityLabel="コーデのタグ"
+          value={metaTags ?? (coordMetas[coord.id]?.tags ?? []).join(", ")} onChangeText={setMetaTags} />
+        <Pressable accessibilityRole="button" accessibilityLabel="メモとタグを保存" style={styles.wearBtn}
+          onPress={async () => {
+            await setCoordMeta(coord.id, {
+              memo: metaMemo ?? coordMetas[coord.id]?.memo ?? "",
+              tags: (metaTags ?? (coordMetas[coord.id]?.tags ?? []).join(",")).split(/[,、]/),
+            });
+            setNotice("メモ・タグを保存しました。");
+          }}>
+          <Text style={styles.wearText}>メモ・タグを保存</Text>
+        </Pressable>
         <Text style={shared.section}>着用記録（試した回数 {myWearLogs.length}回）</Text>
         <TextInput style={shared.input} placeholder="メモ（任意）例：通学で着た、サイズ感が良かった" value={wearMemo} onChangeText={setWearMemo} />
         <Pressable
@@ -143,6 +176,7 @@ const styles = StyleSheet.create({
   actText: { fontSize: 13, fontWeight: "700", color: INK },
   actTextOn: { color: LIME },
   notice: { fontSize: 13, color: "#b00020", marginTop: 4 },
+  stale: { fontSize: 12, color: "#b00020", marginTop: 4, lineHeight: 17 },
   filterLabel: { fontSize: 13, fontWeight: "800", color: MUTED, marginTop: 12, marginBottom: 8 },
   chips: { flexDirection: "row", flexWrap: "wrap", marginTop: 10 },
   barRow: { flexDirection: "row", alignItems: "center", marginBottom: 10 },

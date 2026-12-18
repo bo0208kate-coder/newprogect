@@ -47,3 +47,11 @@ export type Bookmark = {
   member: string; season: string; kind: string; scene?: string; createdAt: number;
 };
 export type WearLog = { id: string; coordId: string; date: string; memo: string; createdAt: number };
+export type CoordMeta = { memo: string; tags: string[] };
+export type CoordMetas = Record<string, CoordMeta>;
+export type BackupData = {
+  app: "kpop-coord"; version: 1; exportedAt: string;
+  settings: UserSettings; idols: Idol[]; saved: SavedCoord[]; itemStates: ItemStates;
+  compareIds: string[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
+  customScenes: string[]; coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[];
+};

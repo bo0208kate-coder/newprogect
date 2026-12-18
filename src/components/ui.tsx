@@ -4,8 +4,8 @@ import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } fr
 export const INK = "#111111"; export const PAPER = "#ffffff";
 export const LIME = "#b6e61e"; export const LINE = "#dddddd"; export const MUTED = "#666666";
 export function PhotoBlock({ uri, source, label, height = 220 }: { uri?: string; source?: ImageSourcePropType; label: string; height?: number }) {
-  if (source) return <Image source={source} style={{ width: "100%", height }} resizeMode="cover" />;
-  if (uri) return <Image source={{ uri }} style={{ width: "100%", height }} resizeMode="cover" />;
+  if (source) return <Image source={source} style={{ width: "100%", height }} resizeMode="cover" accessibilityLabel={label} />;
+  if (uri) return <Image source={{ uri }} style={{ width: "100%", height }} resizeMode="cover" accessibilityLabel={label} />;
   return (
     <View style={[styles.placeholder, { height }]}>
       <Text style={styles.placeholderLabel}>{label}</Text>
@@ -14,20 +14,20 @@ export function PhotoBlock({ uri, source, label, height = 220 }: { uri?: string;
   );
 }
 export function LimeButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={styles.btn}><Text style={styles.btnText}>{label}</Text></Pressable>;
+  return <Pressable onPress={onPress} style={styles.btn} accessibilityRole="button" accessibilityLabel={label}><Text style={styles.btnText}>{label}</Text></Pressable>;
 }
 export function HeightPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   const heights = Array.from({ length: 36 }, (_, i) => 150 + i);
   return (
     <View>
       <View style={styles.heightRow}>
-        <Pressable style={styles.step} onPress={() => onChange(Math.max(150, value - 1))}><Text style={styles.stepText}>−</Text></Pressable>
+        <Pressable style={styles.step} accessibilityRole="button" accessibilityLabel="身長を1cm下げる" onPress={() => onChange(Math.max(150, value - 1))}><Text style={styles.stepText}>−</Text></Pressable>
         <Text style={styles.heightNum}>{value}<Text style={styles.heightUnit}> cm</Text></Text>
-        <Pressable style={styles.step} onPress={() => onChange(Math.min(185, value + 1))}><Text style={styles.stepText}>＋</Text></Pressable>
+        <Pressable style={styles.step} accessibilityRole="button" accessibilityLabel="身長を1cm上げる" onPress={() => onChange(Math.min(185, value + 1))}><Text style={styles.stepText}>＋</Text></Pressable>
       </View>
       <View style={styles.grid}>
         {heights.map((h) => (
-          <Pressable key={h} onPress={() => onChange(h)} style={[styles.cell, h === value && styles.cellOn]}>
+          <Pressable key={h} onPress={() => onChange(h)} accessibilityRole="button" accessibilityLabel={`身長${h}cm`} accessibilityState={{ selected: h === value }} style={[styles.cell, h === value && styles.cellOn]}>
             <Text style={[styles.cellText, h === value && styles.cellTextOn]}>{h}</Text>
           </Pressable>
         ))}
@@ -54,13 +54,22 @@ const styles = StyleSheet.create({
 
 export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[shared.chip, on && shared.chipOn]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} style={[shared.chip, on && shared.chipOn]}>
       <Text style={[shared.chipText, on && shared.chipTextOn]}>{label}</Text>
     </Pressable>
   );
 }
-export function EmptyNote({ text }: { text: string }) {
-  return <Text style={shared.empty}>{text}</Text>;
+export function EmptyNote({ text, actionLabel, onAction }: { text: string; actionLabel?: string; onAction?: () => void }) {
+  return (
+    <View>
+      <Text style={shared.empty}>{text}</Text>
+      {!!actionLabel && !!onAction && (
+        <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={actionLabel} style={{ marginTop: 12 }}>
+          <Text style={shared.link}>{actionLabel}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 }
 export const shared = StyleSheet.create({
   page: { flex: 1, backgroundColor: PAPER },

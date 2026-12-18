@@ -9,14 +9,14 @@ import { targetGenderLabel } from "../lib/types";
 import { INK, LIME, LINE, MUTED } from "./ui";
 export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?: boolean }) {
   const router = useRouter();
-  const { idols, itemStates, isSaved, savedCategory, toggleSaved, compareIds, toggleCompare } = useApp();
+  const { idols, itemStates, isSaved, savedCategory, toggleSaved, compareIds, toggleCompare, coordMetas } = useApp();
   const idol = idols.find((i) => i.id === coord.idolId);
   const owned = ownedCount(coord, itemStates);
   const inCompare = compareIds.includes(coord.id);
   return (
     <View style={styles.row}>
       <Text style={styles.rank}>{coord.isAuto ? "おすすめ（アレンジ提案）" : coord.isUser ? "MY COORD" : `No.${coord.rankOrder}`}</Text>
-      <Pressable style={styles.main} onPress={() => router.push(`/coord/${coord.id}`)}>
+      <Pressable style={styles.main} accessibilityRole="button" accessibilityLabel={`${coord.title}の詳細を開く`} onPress={() => router.push(`/coord/${coord.id}`)}>
         {coord.photoAssetKey && COORD_IMAGES[coord.photoAssetKey]
           ? <Image source={COORD_IMAGES[coord.photoAssetKey]} style={styles.thumb} />
           : coord.photoUrl ? <Image source={{ uri: coord.photoUrl }} style={styles.thumb} /> : null}
@@ -27,14 +27,15 @@ export function CoordRow({ coord, showCategory }: { coord: Coord; showCategory?:
             手持ち {owned}/{coord.items.length} ・ あと買う分 ¥{remainingYen(coord, itemStates).toLocaleString()}
             {showCategory && savedCategory(coord.id) ? ` ・ ${savedCategory(coord.id)}` : ""}
           </Text>
+          {!!coordMetas[coord.id]?.tags?.length && <Text style={styles.meta}>{coordMetas[coord.id].tags.map((t) => `#${t}`).join(" ")}</Text>}
         </View>
         {!coord.isUser && <Text style={styles.score}>{coord.total}</Text>}
       </Pressable>
       <View style={styles.actions}>
-        <Pressable onPress={() => toggleSaved(coord.id)} style={[styles.act, isSaved(coord.id) && styles.actOn]}>
+        <Pressable onPress={() => toggleSaved(coord.id)} accessibilityRole="button" accessibilityLabel={isSaved(coord.id) ? "保存を解除" : "コーデ帳に保存"} accessibilityState={{ selected: isSaved(coord.id) }} style={[styles.act, isSaved(coord.id) && styles.actOn]}>
           <Text style={[styles.actText, isSaved(coord.id) && styles.actTextOn]}>{isSaved(coord.id) ? "保存済み" : "保存"}</Text>
         </Pressable>
-        <Pressable onPress={() => toggleCompare(coord.id)} style={[styles.act, inCompare && styles.actOn]}>
+        <Pressable onPress={() => toggleCompare(coord.id)} accessibilityRole="button" accessibilityLabel={inCompare ? "比較から外す" : "比較に追加"} accessibilityState={{ selected: inCompare }} style={[styles.act, inCompare && styles.actOn]}>
           <Text style={[styles.actText, inCompare && styles.actTextOn]}>{inCompare ? "比較中" : "比較"}</Text>
         </Pressable>
       </View>

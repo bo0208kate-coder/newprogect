@@ -3,13 +3,15 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useRouter } from "expo-router";
 import { useApp } from "../src/lib/store";
 import { COORD_IMAGES } from "../src/data/assets";
-import { ownedCount, remainingYen, totalYen } from "../src/lib/coords";
+import { filterByGender, ownedCount, remainingYen, totalYen } from "../src/lib/coords";
 import { recommendedSize } from "../src/lib/storage";
 import { EmptyNote, INK, LIME, LINE, MUTED, shared } from "../src/components/ui";
 export default function Compare() {
   const { settings, idols, itemStates, compareIds, toggleCompare, clearCompare, coords: allCoords } = useApp();
   const router = useRouter();
-  const coords = compareIds.map((id) => allCoords.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+  const all = compareIds.map((id) => allCoords.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c);
+  const coords = filterByGender(all, settings.gender, idols);
+  const hiddenCount = all.length - coords.length;
   return (
     <ScrollView style={shared.page}>
       <View style={shared.inner}>
@@ -17,7 +19,9 @@ export default function Compare() {
         <Text style={[shared.kicker, { marginTop: 20 }]}>COMPARE</Text>
         <Text style={shared.title}>コーデ比較</Text>
         <Text style={shared.meta}>最大3件まで並べて比べられます（身長 {settings.heightCm}cm 基準）。</Text>
-        {coords.length === 0 && <EmptyNote text="比較対象がありません。「探す」の一覧から「比較」を押して追加してください。" />}
+        {hiddenCount > 0 && <Text style={shared.meta}>性別設定に合わない比較対象{hiddenCount}件は表示していません。</Text>}
+        {coords.length === 0 && <EmptyNote text="比較対象がありません。「探す」の一覧から「比較」を押して追加してください。"
+          actionLabel="探す画面へ" onAction={() => router.push("/(tabs)")} />}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 24 }}>
           <View style={{ flexDirection: "row" }}>
             {coords.map((c) => {

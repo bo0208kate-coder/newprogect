@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { FALLBACK_SCENE, SCENES, type Bookmark, type Coord, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UserSettings, type WearLog } from "./types";
+import { FALLBACK_SCENE, SCENES, type BackupData, type Bookmark, type Coord, type CoordMeta, type CoordMetas, type Idol, type ItemState, type ItemStates, type SavedCategory, type SavedCoord, type UserSettings, type WearLog } from "./types";
 import { DEFAULT_SETTINGS, storage } from "./storage";
 import { SAMPLE_COORDS, SAMPLE_IDOLS } from "../data/seed";
 import { generateAutoCoords } from "./auto-coords";
@@ -8,6 +8,14 @@ type Ctx = {
   saved: SavedCoord[]; itemStates: ItemStates; compareIds: string[];
   coords: Coord[]; userCoords: Coord[]; bookmarks: Bookmark[]; wearLogs: WearLog[];
   scenes: string[]; customScenes: string[];
+  coordMetas: CoordMetas; recentIds: string[]; searchHistory: string[];
+  setCoordMeta: (coordId: string, meta: CoordMeta) => Promise<void>;
+  recordView: (coordId: string) => Promise<void>;
+  addSearchHistory: (q: string) => Promise<void>;
+  clearSearchHistory: () => Promise<void>;
+  exportBackup: () => BackupData;
+  importBackup: (raw: string) => Promise<string>;
+  resetAll: () => Promise<void>;
   addScene: (name: string) => Promise<string>;
   removeScene: (name: string) => Promise<void>;
   addCoord: (c: Coord) => Promise<void>;
@@ -43,18 +51,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [wearLogs, setWearLogs] = useState<WearLog[]>([]);
   const [customScenes, setCustomScenes] = useState<string[]>([]);
+  const [coordMetas, setCoordMetas] = useState<CoordMetas>({});
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
   useEffect(() => { (async () => {
     try {
-      const [s, ids, sv, st, cp, uc, bm, wl, cs] = await Promise.all([
+      const [s, ids, sv, st, cp, uc, bm, wl, cs, cm, rc, sh] = await Promise.all([
         storage.loadSettings(), storage.loadIdols(), storage.loadSaved(),
         storage.loadItemStates(), storage.loadCompare(),
         storage.loadUserCoords(), storage.loadBookmarks(), storage.loadWearLogs(),
-        storage.loadCustomScenes(),
+        storage.loadCustomScenes(), storage.loadCoordMetas(), storage.loadRecent(),
+        storage.loadSearchHistory(),
       ]);
       if (s) setSettings(s);
       setUserIdols(ids); setSaved(sv); setItemStates(st); setCompareIds(cp);
       setUserCoords(uc); setBookmarks(bm); setWearLogs(wl);
       setCustomScenes(cs.filter((x) => !SCENES.includes(x)));
+      setCoordMetas(cm); setRecentIds(rc); setSearchHistory(sh);
     } catch {
       setLoadError("保存データを読み込めませんでした。初期設定から開きます。");
     }
@@ -66,7 +79,65 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     ready, loadError, settings, idols: [...SAMPLE_IDOLS, ...userIdols],
     saved, itemStates, compareIds,
     coords: [...SAMPLE_COORDS, ...userCoords], userCoords, bookmarks, wearLogs,
-    customScenes,
+    customScenes, coordMetas, recentIds, searchHistory,
+    setCoordMeta: async (coordId, meta) => {
+      const next = { ...coordMetas };
+      if (!meta.memo.trim() && meta.tags.length === 0) delete next[coordId];
+      else next[coordId] = { memo: meta.memo.trim(), tags: meta.tags.map((t) => t.trim()).filter(Boolean).slice(0, 10) };
+      setCoordMetas(next); await storage.saveCoordMetas(next);
+    },
+    recordView: async (coordId) => {
+      const next = [coordId, ...recentIds.filter((x) => x !== coordId)].slice(0, 10);
+      setRecentIds(next); await storage.saveRecent(next);
+    },
+    addSearchHistory: async (q) => {
+      const v = q.trim(); if (!v) return;
+      const next = [v, ...searchHistory.filter((x) => x !== v)].slice(0, 8);
+      setSearchHistory(next); await storage.saveSearchHistory(next);
+    },
+    clearSearchHistory: async () => { setSearchHistory([]); await storage.saveSearchHistory([]); },
+    exportBackup: () => ({
+      app: "kpop-coord", version: 1, exportedAt: new Date().toISOString(),
+      settings, idols: userIdols, saved, itemStates, compareIds, userCoords,
+      bookmarks, wearLogs, customScenes, coordMetas, recentIds, searchHistory,
+    }),
+    importBackup: async (raw) => {
+      let data: BackupData;
+      try { data = JSON.parse(raw) as BackupData; } catch { return "JSONとして読み取れませんでした。エクスポートしたテキスト全体を貼り付けてください。"; }
+      if (!data || data.app !== "kpop-coord" || data.version !== 1) return "このアプリのバックアップ形式ではありません。";
+      const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+      const nextSettings = data.settings && typeof data.settings.heightCm === "number" ? data.settings : settings;
+      const nextIdols = arr<Idol>(data.idols).filter((i) => i && i.id && i.name);
+      const nextSaved = arr<SavedCoord>(data.saved).filter((s) => s && s.coordId);
+      const nextCoords = arr<Coord>(data.userCoords).filter((c) => c && c.id && c.title);
+      const nextBookmarks = arr<Bookmark>(data.bookmarks).filter((b) => b && b.id && b.url);
+      const nextWear = arr<WearLog>(data.wearLogs).filter((w) => w && w.id && w.coordId);
+      const nextScenes = arr<string>(data.customScenes).filter((s) => typeof s === "string" && !SCENES.includes(s));
+      const nextCompare = arr<string>(data.compareIds).slice(0, 3);
+      const nextStates = data.itemStates && typeof data.itemStates === "object" ? data.itemStates : {};
+      const nextMetas = data.coordMetas && typeof data.coordMetas === "object" ? data.coordMetas : {};
+      const nextRecent = arr<string>(data.recentIds).slice(0, 10);
+      const nextHistory = arr<string>(data.searchHistory).slice(0, 8);
+      setSettings(nextSettings); setUserIdols(nextIdols); setSaved(nextSaved);
+      setItemStates(nextStates); setCompareIds(nextCompare); setUserCoords(nextCoords);
+      setBookmarks(nextBookmarks); setWearLogs(nextWear); setCustomScenes(nextScenes);
+      setCoordMetas(nextMetas); setRecentIds(nextRecent); setSearchHistory(nextHistory);
+      await Promise.all([
+        storage.saveSettings(nextSettings), storage.saveIdols(nextIdols), storage.saveSaved(nextSaved),
+        storage.saveItemStates(nextStates), storage.saveCompare(nextCompare),
+        storage.saveUserCoords(nextCoords), storage.saveBookmarks(nextBookmarks),
+        storage.saveWearLogs(nextWear), storage.saveCustomScenes(nextScenes),
+        storage.saveCoordMetas(nextMetas), storage.saveRecent(nextRecent),
+        storage.saveSearchHistory(nextHistory),
+      ]);
+      return "";
+    },
+    resetAll: async () => {
+      await storage.clearAll();
+      setSettings(DEFAULT_SETTINGS); setUserIdols([]); setSaved([]); setItemStates({});
+      setCompareIds([]); setUserCoords([]); setBookmarks([]); setWearLogs([]);
+      setCustomScenes([]); setCoordMetas({}); setRecentIds([]); setSearchHistory([]);
+    },
     scenes: [...SCENES, ...customScenes.filter((x) => !SCENES.includes(x))],
     addScene: async (name) => {
       const n = name.trim();

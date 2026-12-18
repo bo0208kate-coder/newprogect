@@ -1,4 +1,4 @@
-import type { Coord, GenderSetting, Idol, ItemStates, TargetGender } from "./types";
+import type { Coord, CoordMetas, GenderSetting, Idol, ItemStates, TargetGender } from "./types";
 export type BudgetMode = "all" | "ownedOnly" | "5000" | "10000";
 export const BUDGET_OPTIONS: { value: BudgetMode; label: string }[] = [
   { value: "all", label: "すべて" },
@@ -15,6 +15,19 @@ export function coordTargetGender(coord: Coord, idols: Idol[] = []): TargetGende
   if (coord.targetGender) return coord.targetGender;
   const idol = idols.find((i) => i.id === coord.idolId);
   return idol?.gender === "female" ? "female" : idol?.gender === "male" ? "male" : "unisex";
+}
+// 性別の厳密分離: 女性設定=女性向け+ユニセックスのみ、男性設定=男性向け+ユニセックスのみ、指定なし=全部
+export function genderAllowed(coord: Coord, gender: GenderSetting | undefined, idols: Idol[] = []): boolean {
+  if (!gender || gender === "none") return true;
+  const target = coordTargetGender(coord, idols);
+  return target === gender || target === "unisex";
+}
+export function idolGenderAllowed(idol: Idol, gender: GenderSetting | undefined): boolean {
+  if (!gender || gender === "none") return true;
+  return !idol.gender || idol.gender === gender || idol.gender === "unisex";
+}
+export function filterByGender(coords: Coord[], gender: GenderSetting | undefined, idols: Idol[] = []): Coord[] {
+  return coords.filter((c) => genderAllowed(c, gender, idols));
 }
 // 性別設定への合い具合: 一致=2, ユニセックス=1, 不一致=0, 指定なしは全て同等
 export function genderMatch(coord: Coord, gender: GenderSetting | undefined, idols: Idol[] = []): number {
@@ -33,7 +46,7 @@ export function remainingYen(coord: Coord, states: ItemStates): number {
 export function totalYen(coord: Coord): number {
   return coord.items.reduce((s, i) => s + i.priceYen, 0);
 }
-export function filterCoords(coords: Coord[], idols: Idol[], f: CoordFilters, states: ItemStates = {}): Coord[] {
+export function filterCoords(coords: Coord[], idols: Idol[], f: CoordFilters, states: ItemStates = {}, metas: CoordMetas = {}): Coord[] {
   const q = f.query.trim().toLowerCase();
   return coords.filter((c) => {
     if (f.idolId !== "all" && c.idolId !== f.idolId) return false;
@@ -49,17 +62,41 @@ export function filterCoords(coords: Coord[], idols: Idol[], f: CoordFilters, st
     }
     if (!q) return true;
     const idol = idols.find((i) => i.id === c.idolId);
-    const hay = [c.title, c.note ?? "", c.scene, c.season, idol?.name ?? "", idol?.groupName ?? "",
+    const meta = metas[c.id];
+    const hay = [c.title, c.note ?? "", c.scene, c.season, idol?.name ?? "", idol?.groupName ?? "", meta?.memo ?? "", ...(meta?.tags ?? []),
       ...c.items.flatMap((i) => [i.name, i.store, i.category, i.color])].join(" ").toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
   });
 }
-export type SortMode = "rank" | "owned" | "remaining";
+export type SortMode = "rank" | "owned" | "remaining" | "new" | "score" | "totalAsc";
+export const SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: "rank", label: "ランキング順" },
+  { value: "score", label: "採点が高い順" },
+  { value: "new", label: "新着順" },
+  { value: "owned", label: "手持ちが多い順" },
+  { value: "remaining", label: "あと買う分が安い順" },
+  { value: "totalAsc", label: "合計が安い順" },
+];
+export function priceAgeDays(checkedOn: string, now = new Date()): number | null {
+  const t = Date.parse(checkedOn);
+  if (Number.isNaN(t)) return null;
+  return Math.floor((now.getTime() - t) / 86400000);
+}
+export function priceStaleLabel(checkedOn: string, now = new Date()): string {
+  const d = priceAgeDays(checkedOn, now);
+  if (d === null) return "";
+  if (d > 90) return `価格確認から${d}日経過しています。購入前に商品ページで最新価格を確認してください。`;
+  if (d > 30) return `価格確認から${d}日経過しています。価格が変わっている可能性があります。`;
+  return "";
+}
 export function sortCoords(coords: Coord[], mode: SortMode, states: ItemStates, gender?: GenderSetting, idols: Idol[] = []): Coord[] {
   const list = [...coords];
   const gm = (c: Coord) => genderMatch(c, gender, idols);
   if (mode === "owned") list.sort((a, b) => ownedCount(b, states) - ownedCount(a, states) || gm(b) - gm(a) || a.rankOrder - b.rankOrder);
   else if (mode === "remaining") list.sort((a, b) => remainingYen(a, states) - remainingYen(b, states) || gm(b) - gm(a) || a.rankOrder - b.rankOrder);
+  else if (mode === "new") list.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || a.rankOrder - b.rankOrder);
+  else if (mode === "score") list.sort((a, b) => b.total - a.total || gm(b) - gm(a) || a.rankOrder - b.rankOrder);
+  else if (mode === "totalAsc") list.sort((a, b) => totalYen(a) - totalYen(b) || a.rankOrder - b.rankOrder);
   else list.sort((a, b) => gm(b) - gm(a) || a.rankOrder - b.rankOrder);
   return list;
 }

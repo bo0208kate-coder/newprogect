@@ -2,11 +2,12 @@ import React, { useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useApp } from "../src/lib/store";
-import { shoppingList, shoppingText } from "../src/lib/coords";
+import { filterByGender, shoppingList, shoppingText } from "../src/lib/coords";
 import { EmptyNote, INK, LIME, LINE, MUTED, shared } from "../src/components/ui";
 
 export default function Shopping() {
-  const { coords, itemStates, setItemState } = useApp();
+  const { coords: allCoords, itemStates, setItemState, settings, idols } = useApp();
+  const coords = filterByGender(allCoords, settings.gender, idols);
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const entries = useMemo(() => shoppingList(coords, itemStates), [coords, itemStates]);
@@ -30,7 +31,8 @@ export default function Shopping() {
         <Text style={[shared.kicker, { marginTop: 20 }]}>SHOPPING LIST</Text>
         <Text style={shared.title}>買い物リスト</Text>
         <Text style={shared.meta}>コーデ詳細で「欲しい」にしたアイテムが集まります。同じ商品は1件にまとめます。</Text>
-        {entries.length === 0 && <EmptyNote text="「欲しい」アイテムはまだありません。コーデ詳細でアイテムに「欲しい」を付けてください。" />}
+        {entries.length === 0 && <EmptyNote text="「欲しい」アイテムはまだありません。コーデ詳細でアイテムに「欲しい」を付けてください。"
+          actionLabel="探す画面へ" onAction={() => router.push("/(tabs)")} />}
         {entries.map(({ item, coordTitles }) => (
           <View key={item.id} style={styles.row}>
             <View style={{ flex: 1 }}>

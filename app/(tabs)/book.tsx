@@ -5,9 +5,11 @@ import { useApp } from "../../src/lib/store";
 import { SAVED_CATEGORIES, type SavedCategory } from "../../src/lib/types";
 import { Chip, EmptyNote, INK, shared } from "../../src/components/ui";
 import { CoordRow } from "../../src/components/coord-row";
+import { filterByGender } from "../../src/lib/coords";
 type Tab = "すべて" | SavedCategory;
 export default function Book() {
-  const { ready, settings, saved, setSavedCategory, toggleSaved, coords: allCoords, itemStates, bookmarks } = useApp();
+  const { ready, settings, saved, setSavedCategory, toggleSaved, coords: allCoordsRaw, itemStates, bookmarks, idols } = useApp();
+  const allCoords = filterByGender(allCoordsRaw, settings.gender, idols);
   const router = useRouter();
   const wantCount = useMemo(() => new Set(allCoords.flatMap((c) => c.items.filter((i) => itemStates[i.id] === "want").map((i) => i.id))).size, [allCoords, itemStates]);
   const [tab, setTab] = useState<Tab>("すべて");
@@ -48,7 +50,11 @@ export default function Book() {
         ))}
         {rows.length === 0 && <EmptyNote text={tab === "アーカイブ"
           ? "アーカイブしたコーデはありません。"
-          : "保存したコーデはまだありません。「探す」から保存してみてください。"} />}
+          : settings.gender === "female"
+            ? "女性向け＋ユニセックスで保存したコーデはまだありません。アイドルを選ぶとおすすめコーデが自動追加されます。"
+            : "保存したコーデはまだありません。「探す」から保存してみてください。"}
+          actionLabel={settings.gender === "female" ? "アイドルを選んでコーデを自動追加" : "探す画面へ"}
+          onAction={() => router.push(settings.gender === "female" ? "/(tabs)/idols" : "/(tabs)")} />}
       </View>
     </ScrollView>
   );

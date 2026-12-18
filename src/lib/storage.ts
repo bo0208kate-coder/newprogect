@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Bookmark, Coord, GenderSetting, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
+import type { Bookmark, Coord, CoordMetas, GenderSetting, Idol, ItemStates, SavedCoord, UserSettings, WearLog } from "./types";
 export const DEFAULT_SETTINGS: UserSettings = { heightCm: 170, setupDone: false, gender: "none" };
 export function clampHeight(cm: number) { return Math.min(185, Math.max(150, Math.round(cm))); }
 export function sizeOffsetForHeight(cm: number) {
@@ -25,6 +25,10 @@ const K_USER_COORDS = "kpopcoord.userCoords.v1";
 const K_BOOKMARKS = "kpopcoord.bookmarks.v1";
 const K_WEAR_LOGS = "kpopcoord.wearLogs.v1";
 const K_CUSTOM_SCENES = "kpopcoord.customScenes.v1";
+const K_COORD_METAS = "kpopcoord.coordMetas.v1";
+const K_RECENT = "kpopcoord.recent.v1";
+const K_SEARCH_HISTORY = "kpopcoord.searchHistory.v1";
+export const ALL_STORAGE_KEYS = [K_SETTINGS, K_IDOLS, K_SAVED, K_ITEM_STATES, K_COMPARE, K_USER_COORDS, K_BOOKMARKS, K_WEAR_LOGS, K_CUSTOM_SCENES, K_COORD_METAS, K_RECENT, K_SEARCH_HISTORY];
 export const storage = {
   async loadSettings(): Promise<UserSettings | null> {
     const raw = await AsyncStorage.getItem(K_SETTINGS);
@@ -71,4 +75,20 @@ export const storage = {
     return raw ? (JSON.parse(raw) as string[]).filter((s) => typeof s === "string" && s.trim()) : [];
   },
   async saveCustomScenes(list: string[]) { await AsyncStorage.setItem(K_CUSTOM_SCENES, JSON.stringify(list)); },
+  async loadCoordMetas(): Promise<CoordMetas> {
+    const raw = await AsyncStorage.getItem(K_COORD_METAS);
+    return raw ? (JSON.parse(raw) as CoordMetas) : {};
+  },
+  async saveCoordMetas(m: CoordMetas) { await AsyncStorage.setItem(K_COORD_METAS, JSON.stringify(m)); },
+  async loadRecent(): Promise<string[]> {
+    const raw = await AsyncStorage.getItem(K_RECENT);
+    return raw ? (JSON.parse(raw) as string[]).slice(0, 10) : [];
+  },
+  async saveRecent(ids: string[]) { await AsyncStorage.setItem(K_RECENT, JSON.stringify(ids.slice(0, 10))); },
+  async loadSearchHistory(): Promise<string[]> {
+    const raw = await AsyncStorage.getItem(K_SEARCH_HISTORY);
+    return raw ? (JSON.parse(raw) as string[]).slice(0, 8) : [];
+  },
+  async saveSearchHistory(list: string[]) { await AsyncStorage.setItem(K_SEARCH_HISTORY, JSON.stringify(list.slice(0, 8))); },
+  async clearAll() { for (const k of ALL_STORAGE_KEYS) await AsyncStorage.removeItem(k); },
 };

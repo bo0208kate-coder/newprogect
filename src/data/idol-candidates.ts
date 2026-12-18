@@ -65,10 +65,9 @@ export function suggestIdols(opts: {
       : rest;
     for (const g of ordered) GROUP_MEMBERS[g].slice(0, 2).forEach((m) => push(m, g));
   }
-  // 性別設定に合う候補を前に（入力グループ由来の順序は保ちつつ安定ソート）
-  if (opts.gender && opts.gender !== "none") {
-    const score = (c: IdolCandidate) => (c.gender === opts.gender ? 0 : c.gender === "unisex" ? 1 : 2);
-    out.sort((a, b) => score(a) - score(b));
-  }
-  return out.slice(0, opts.limit ?? 8);
+  // 性別の厳密分離: 設定と異なる性別の候補は出さない（ユニセックスは可）
+  const filtered = opts.gender && opts.gender !== "none"
+    ? out.filter((c) => c.gender === opts.gender || c.gender === "unisex")
+    : out;
+  return filtered.slice(0, opts.limit ?? 8);
 }

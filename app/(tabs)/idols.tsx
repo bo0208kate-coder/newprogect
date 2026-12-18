@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Redirect } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../../src/lib/store";
 import { EmptyNote, INK, LINE, LimeButton, TargetGenderPicker, shared } from "../../src/components/ui";
 import { fetchIdolPhoto } from "../../src/lib/photo";
@@ -15,6 +15,8 @@ export default function Idols() {
   const [generatingId, setGeneratingId] = useState("");
   const [editing, setEditing] = useState<Idol | null>(null);
   const [gender, setGender] = useState<TargetGender>(settings.gender === "female" ? "female" : settings.gender === "male" ? "male" : "unisex");
+  const [confirmDeleteId, setConfirmDeleteId] = useState("");
+  const router = useRouter();
   if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
   if (!settings.setupDone) return <Redirect href="/setup" />;
   const candidates = suggestIdols({ name, groupName: group, registered: idols, limit: 8, gender: settings.gender });
@@ -74,7 +76,7 @@ export default function Idols() {
         {!editing && candidates.length > 0 && (
           <View>
             <Text style={shared.section}>おすすめ候補</Text>
-            <Text style={shared.meta}>同じグループや関連アイドルです。性別設定（{genderLabel(settings.gender)}）に合う候補を優先表示しています。タップするとそのまま登録できます。</Text>
+            <Text style={shared.meta}>同じグループや関連アイドルです。性別設定（{genderLabel(settings.gender)}）に合う候補だけ表示しています。タップするとそのまま登録でき、おすすめコーデも自動追加されます。</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 10 }}>
               {candidates.map((c) => <Chip key={c.groupName + c.name} label={`${c.name}（${c.groupName}）＋`} on={false} onPress={() => registerCandidate(c)} />)}
             </View>
@@ -86,7 +88,9 @@ export default function Idols() {
           <View key={i.id} style={styles.row}>
             {i.photoUrl ? <Image source={{ uri: i.photoUrl }} style={styles.thumb} /> : null}
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>{i.name}（{i.groupName}） ・ {targetGenderLabel(i.gender)}{i.isSample ? " ・ サンプル" : ""}</Text>
+              <Pressable onPress={() => router.push(`/idol/${i.id}`)} accessibilityRole="button" accessibilityLabel={`${i.name}の詳細を開く`}>
+                <Text style={styles.rowTitle}>{i.name}（{i.groupName}） ・ {targetGenderLabel(i.gender)}{i.isSample ? " ・ サンプル" : ""}</Text>
+              </Pressable>
               <Text style={shared.meta}>
                 コーデ {allCoords.filter((c) => c.idolId === i.id).length}件
                 {i.memo ? ` ・ ${i.memo}` : ""}{i.photoSourceLabel ? ` ・ 写真: ${i.photoSourceLabel}` : ""}
@@ -99,7 +103,15 @@ export default function Idols() {
             {!i.isSample && (
               <>
                 <Pressable onPress={() => { setEditing(i); setName(i.name); setGroup(i.groupName); setMemo(i.memo ?? ""); setPhotoUrl(i.photoUrl ?? ""); setGender(i.gender ?? "unisex"); }}><Text style={shared.link}>編集</Text></Pressable>
-                <Pressable onPress={() => removeIdol(i.id)}><Text style={[shared.link, { marginLeft: 12 }]}>削除</Text></Pressable>
+                {confirmDeleteId === i.id ? (
+                  <Pressable onPress={async () => { await removeIdol(i.id); setConfirmDeleteId(""); setStatus(`${i.name}を削除しました。自動追加コーデも削除しました。`); }}>
+                    <Text style={[shared.link, { marginLeft: 12, color: "#b00020" }]}>本当に削除</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable onPress={() => setConfirmDeleteId(i.id)} accessibilityRole="button" accessibilityLabel={`${i.name}を削除`}>
+                    <Text style={[shared.link, { marginLeft: 12 }]}>削除</Text>
+                  </Pressable>
+                )}
               </>
             )}
           </View>
