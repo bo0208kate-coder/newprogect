@@ -5,12 +5,8 @@
     "scheme": "kpopcoord",
     "version": "0.1.0",
     "orientation": "portrait",
-    "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.keito.kpopcoord"
-    },
-    "plugins": [
-      "expo-router"
-    ]
+    "userInterfaceStyle": "light",
+    "ios": { "supportsTablet": false, "bundleIdentifier": "com.keito.kpopcoord" },
+    "plugins": ["expo-router"]
   }
 }
