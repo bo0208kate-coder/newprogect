@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "K-POP私服コーデ帳",
+    "slug": "kpop-coord-app",
+    "scheme": "kpopcoord",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.keito.kpopcoord"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
