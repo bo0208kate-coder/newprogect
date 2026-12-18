@@ -37,7 +37,16 @@
       "package": "com.keito.kpopcoord"
     },
     "web": {
-      "favicon": "./assets/icon.png"
-    }
+      "favicon": "./assets/icon.png",
+      "name": "K-POP私服コーデ帳",
+      "shortName": "コーデ帳",
+      "description": "推しの私服を、自分の身長で着る。プチプラ再現アイテム・手持ち服代用・毎週月曜更新。",
+      "lang": "ja",
+      "themeColor": "#111111",
+      "backgroundColor": "#ffffff",
+      "bundler": "metro",
+      "output": "static"
+    },
+    "description": "K-POPアイドルの私服コーデを、自分の身長・性別に合わせて探せるコーデ帳。"
   }
 }

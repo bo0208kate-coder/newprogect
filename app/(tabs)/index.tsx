@@ -5,6 +5,7 @@ import { useApp } from "../../src/lib/store";
 import { COORD_IMAGES } from "../../src/data/assets";
 import { Chip, EmptyNote, INK, LIME, LINE, MUTED, PhotoBlock, shared } from "../../src/components/ui";
 import { CoordRow } from "../../src/components/coord-row";
+import { AdSlot } from "../../src/components/ad-slot";
 import { BUDGET_OPTIONS, EMPTY_FILTERS, SORT_OPTIONS, coordTargetGender, filterByGender, filterCoords, genderMatch, idolGenderAllowed, seasonForDate, sortCoords, todayPick, uniqueValues, type CoordFilters, type SortMode } from "../../src/lib/coords";
 import { TARGET_GENDER_OPTIONS, genderLabel, targetGenderLabel } from "../../src/lib/types";
 import { formatDate, formatDateTime, isNewCoord, nextUpdateAt } from "../../src/lib/auto-coords";
@@ -170,6 +171,7 @@ export default function Explore() {
             <Pressable onPress={clearCompare}><Text style={shared.link}>解除</Text></Pressable>
           </View>
         )}
+        <AdSlot slot="exploreBottom" />
         <Text style={[shared.meta, { marginTop: 32 }]}>保存・手持ち・比較の状態は端末内に保存されます。価格・在庫は変わることがあります。写真と商品は出典・色チェックを通したものだけ掲載します。</Text>
       </View>
     </ScrollView>

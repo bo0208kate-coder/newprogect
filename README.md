@@ -33,3 +33,19 @@ npm run typecheck  # 型チェック
 ## 色チェック（必須）
 写真と商品画像を並べて色・明度を確認するまで公開しない。カラー名だけで商品を選ばない。
 色が合う商品を確認できなければ入れないか「アレンジ提案」と明記する。
+
+## Webサイトとして公開する
+
+App Store年会費なしで、まずWebで公開する方針。詳細は `docs/WEB-PUBLISH.md`。
+
+```bash
+bun install
+bun run export:web   # dist/ に静的サイトを生成
+bun run web          # ローカルでWeb版を確認
+```
+
+- GitHub Pages: Settings > Pages > Source を「GitHub Actions」にするだけで、
+  `.github/workflows/deploy-web.yml` が push のたびに自動公開する
+  （URL: https://bo0208kate-coder.github.io/newprogect/）
+- 広告枠は探す画面下部に用意済み（`src/lib/ads.ts`、審査後に有効化）
+- タイトル・メタ・OGPは `app/+html.tsx`、公開URL確定後に `SITE_URL` を入れる
