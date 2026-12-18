@@ -28,6 +28,9 @@ bun run export:web     # = expo export --platform web --output-dir dist
 ## 公開までの残り手順
 
 1. GitHubのリポジトリ Settings > Pages で Source を「GitHub Actions」にする（本人の操作、1回だけ）
+   - 注意: MuseのGitHub連携にはワークフローファイルをpushする権限がないため、
+     `.github/workflows/deploy-web.yml` は未push。GitHubのWeb画面で新規ファイルとして
+     下記の内容を貼って追加する必要がある（1回だけ）
 2. main に push する（ワークフローが自動でビルド・公開）
 3. 公開URLを開いて、初期設定・ランキング・写真・保存（再読み込み後も残るか）を確認する
 4. `app/+html.tsx` の `SITE_URL` に公開URLを入れて再push（OGPが絶対URLになる）
@@ -47,3 +50,54 @@ bun run export:web     # = expo export --platform web --output-dir dist
 - 保存データはブラウザ内（localStorage相当）に残る。端末を変えると引き継がれない
   （設定タブのバックアップ書き出しで移行可能）
 - 価格・在庫は変わる。価格確認日の古さ表示を維持する
+
+## ワークフローファイル（GitHub画面で追加する内容）
+
+`.github/workflows/deploy-web.yml` として追加する:
+
+```yaml
+# GitHub Pages へWeb版を公開するワークフロー。
+# 事前に一度だけ: リポジトリ Settings > Pages > Source を「GitHub Actions」にする。
+# それ以降は main への push（または手動実行）で自動公開される。
+name: Deploy Web to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install
+      - name: Export web site
+        env:
+          # プロジェクトサイトは https://<user>.github.io/newprogect/ 配下になるため
+          EXPO_BASE_URL: /newprogect
+        run: bunx expo export --platform web --output-dir dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```

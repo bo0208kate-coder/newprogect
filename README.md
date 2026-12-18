@@ -45,7 +45,7 @@ bun run web          # ローカルでWeb版を確認
 ```
 
 - GitHub Pages: Settings > Pages > Source を「GitHub Actions」にするだけで、
-  `.github/workflows/deploy-web.yml` が push のたびに自動公開する
+  `.github/workflows/deploy-web.yml`（要・GitHub画面で1回追加、内容は docs/WEB-PUBLISH.md）が push のたびに自動公開する
   （URL: https://bo0208kate-coder.github.io/newprogect/）
 - 広告枠は探す画面下部に用意済み（`src/lib/ads.ts`、審査後に有効化）
 - タイトル・メタ・OGPは `app/+html.tsx`、公開URL確定後に `SITE_URL` を入れる
