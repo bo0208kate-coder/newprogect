@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Linking, Pressable, ScrollView, StyleSheet, T
 import { Redirect, useRouter } from "expo-router";
 import { useApp } from "../src/lib/store";
 import { SAMPLE_COORDS } from "../src/data/seed";
+import { COORD_IMAGES } from "../src/data/assets";
 import { HeightPicker, INK, LIME, LINE, LimeButton, MUTED, PhotoBlock } from "../src/components/ui";
 import { fetchIdolPhoto } from "../src/lib/photo";
 import type { Idol } from "../src/lib/types";
@@ -48,7 +49,7 @@ export default function Home() {
         {showHeight && <HeightPicker value={settings.heightCm} onChange={(h) => saveSettings({ heightCm: h, setupDone: true })} />}
       </View>
       <Pressable onPress={() => router.push(`/coord/${top.id}`)}>
-        <PhotoBlock uri={top.photoUrl} label={`${idolName(top.idolId)} — ${top.title}`} height={380} />
+        <PhotoBlock source={top.photoAssetKey ? COORD_IMAGES[top.photoAssetKey] : undefined} uri={top.photoUrl} label={`${idolName(top.idolId)} — ${top.title}`} height={380} />
         <View style={styles.inner}>
           <Text style={styles.rank}>No.1 / {top.total}点</Text>
           <Text style={styles.topTitle}>{top.title}</Text>
@@ -69,6 +70,7 @@ export default function Home() {
         {coords.map((c) => (
           <Pressable key={c.id} onPress={() => router.push(`/coord/${c.id}`)} style={styles.row}>
             <Text style={styles.rowRank}>{c.rankOrder}</Text>
+            {c.photoAssetKey && COORD_IMAGES[c.photoAssetKey] ? <Image source={COORD_IMAGES[c.photoAssetKey]} style={styles.rowThumb} /> : null}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{c.title}</Text>
               <Text style={styles.meta}>{idolName(c.idolId)} ・ {c.season} ・ {c.scene} ・ {c.sourceKind}</Text>
@@ -117,6 +119,7 @@ const styles = StyleSheet.create({
   thumb: { width: 28, height: 28, marginRight: 8 },
   row: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderColor: LINE, paddingVertical: 16 },
   rowRank: { fontSize: 22, fontWeight: "800", fontStyle: "italic", width: 44 },
+  rowThumb: { width: 56, height: 72, marginRight: 14 },
   rowTitle: { fontSize: 16, fontWeight: "700", color: INK },
   rowScore: { fontSize: 22, fontWeight: "800", fontStyle: "italic" },
   input: { borderBottomWidth: 1, borderColor: INK, paddingVertical: 14, fontSize: 16, marginBottom: 8 },

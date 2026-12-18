@@ -2,6 +2,7 @@ import React from "react";
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SAMPLE_COORDS } from "../../src/data/seed";
+import { COORD_IMAGES, ITEM_IMAGES } from "../../src/data/assets";
 import { useApp } from "../../src/lib/store";
 import { recommendedSize } from "../../src/lib/storage";
 import { INK, LIME, LINE, MUTED, PhotoBlock } from "../../src/components/ui";
@@ -22,7 +23,7 @@ export default function CoordDetail() {
   );
   return (
     <ScrollView style={styles.page}>
-      <PhotoBlock uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
+      <PhotoBlock source={coord.photoAssetKey ? COORD_IMAGES[coord.photoAssetKey] : undefined} uri={coord.photoUrl} label={`${idol?.name ?? ""} — ${coord.title}`} height={420} />
       <View style={styles.inner}>
         <Pressable onPress={() => router.back()}><Text style={styles.link}>← ランキングへ戻る</Text></Pressable>
         <Text style={styles.rank}>No.{coord.rankOrder} / {coord.total}点</Text>
@@ -41,7 +42,7 @@ export default function CoordDetail() {
         {coord.items.length === 0 && <Text style={styles.meta}>商品カタログは移植待ちや。写真と商品画像の色・明度チェックを通してから、実物画像・正式名・税込価格・直リンクを載せる。</Text>}
         {coord.items.map((item) => (
           <View key={item.id} style={styles.item}>
-            {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
+            {item.imageAssetKey && ITEM_IMAGES[item.imageAssetKey] ? <Image source={ITEM_IMAGES[item.imageAssetKey]} style={styles.itemImg} resizeMode="cover" /> : item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.itemImg} /> : <View style={[styles.itemImg, styles.itemPlaceholder]} />}
             <View style={{ flex: 1 }}>
               <Text style={styles.itemName}>{item.name}{item.isArrange ? "（アレンジ提案）" : ""}</Text>
               <Text style={styles.meta}>{item.store} ・ {item.color} ・ おすすめサイズ {recommendedSize(item.baseSize173, settings.heightCm)}</Text>

@@ -1,8 +1,9 @@
 import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 export const INK = "#111111"; export const PAPER = "#ffffff";
 export const LIME = "#b6e61e"; export const LINE = "#dddddd"; export const MUTED = "#666666";
-export function PhotoBlock({ uri, label, height = 220 }: { uri?: string; label: string; height?: number }) {
+export function PhotoBlock({ uri, source, label, height = 220 }: { uri?: string; source?: ImageSourcePropType; label: string; height?: number }) {
+  if (source) return <Image source={source} style={{ width: "100%", height }} resizeMode="cover" />;
   if (uri) return <Image source={{ uri }} style={{ width: "100%", height }} resizeMode="cover" />;
   return (
     <View style={[styles.placeholder, { height }]}>
