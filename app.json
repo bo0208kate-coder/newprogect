@@ -14,7 +14,13 @@
       }
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "コーデ写真を選んで色を解析し、似たアイテムを提案するために写真へのアクセスを使います。"
+        }
+      ]
     ],
     "icon": "./assets/icon.png",
     "splash": {
