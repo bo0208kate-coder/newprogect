@@ -19,11 +19,6 @@ export default function Explore() {
   const seasons = uniqueValues(SAMPLE_COORDS.map((c) => c.season));
   const scenes = uniqueValues(SAMPLE_COORDS.map((c) => c.scene));
   const categories = uniqueValues(SAMPLE_COORDS.flatMap((c) => c.items.map((i) => i.category)));
-  if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
-  if (!settings.setupDone) return <Redirect href="/setup" />;
-  const top = visible[0];
-  const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
-  const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
   const recommended = useMemo(() => {
     if (filters.idolId === "all") return [];
     const mine = visible.filter((c) => c.idolId === filters.idolId);
@@ -32,6 +27,11 @@ export default function Explore() {
       .map((c) => ({ c, s: c.total + (seasonsOf.has(c.season) ? 8 : 0) + (scenesOf.has(c.scene) ? 8 : 0) }))
       .sort((a, b) => b.s - a.s).slice(0, 4).map((x) => x.c);
   }, [visible, filters.idolId]);
+  if (!ready) return <View style={styles.center}><ActivityIndicator color={INK} /><Text style={shared.meta}>読み込み中です</Text></View>;
+  if (!settings.setupDone) return <Redirect href="/setup" />;
+  const top = visible[0];
+  const idolName = (id: string) => idols.find((i) => i.id === id)?.name ?? "";
+  const hasFilter = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
   return (
     <ScrollView style={shared.page}>
       <View style={shared.inner}>
